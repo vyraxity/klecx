@@ -13,15 +13,62 @@ import {
   sanitizeJsonStrings,
 } from "@/lib/security/input";
 import { DELETED_USER_NAME, localizeDeletedUserNames } from "@/lib/users/deleted-user";
+import type { AdminPermission } from "@/lib/admin/permissions";
+import { devCookieAdmin, type AdminActor } from "@/server/admin/actor";
+import { hasAdminToken, verifyAdminToken } from "./admin-token";
 
-export type Ctx<B, Q, P> = {
+/** `admin:` value for a route any valid backoffice token may call (`GET /api/v1/admin/meta`). */
+export const ANY_ADMIN = "any" as const;
+export type AdminRequirement = AdminPermission | typeof ANY_ADMIN;
+
+export type Ctx<B, Q, P, A extends AdminRequirement | undefined = undefined> = {
   req: NextRequest;
+  /** The signed-in Klecx account. Not set on admin routes (`admin:`), which use `admin`. */
   actor: Actor;
+  /** Backoffice Step 2.1: the verified admin, on routes declared with `admin:`. */
+  admin: A extends AdminRequirement ? AdminActor : undefined;
   body: B;
   query: Q;
   params: P;
   requestId: string;
 };
+
+/** A route handler; admin routes carry the permission they need (read by the coverage tests). */
+export type RouteHandler<P> = ((
+  req: NextRequest,
+  context?: { params?: Promise<P> | P }
+) => Promise<Response>) & {
+  adminPermission?: AdminRequirement;
+  /** The answer's allow-list, when the route declares one (the privacy test reads it). */
+  responseSchema?: ZodTypeAny;
+};
+
+/** Backoffice Step 2.1: the admin route answer when the permission is missing. */
+export function adminPermissionMissing(permission: AdminPermission) {
+  return new ApiError(403, "admin_permission_missing", "Admin permission missing", { permission });
+}
+
+/**
+ * Who calls an admin route: a valid backoffice token (with any other
+ * `Authorization` header refused), or, outside production and without a
+ * token, a signed-in Klecx account with `role = ADMIN` (until Backoffice Step 7.2).
+ */
+async function resolveAdmin(req: NextRequest, rawBody: string, permission: AdminRequirement): Promise<AdminActor> {
+  let admin: AdminActor | null;
+  if (hasAdminToken(req) || env.NODE_ENV === "production") {
+    admin = await verifyAdminToken(req, rawBody);
+  } else {
+    const actor = await getActor(req, { disableCookieCache: true });
+    if (!actor) throw Errors.unauthorized();
+    if (!isAllowedRequestOrigin(req, env.APP_URL)) {
+      throw Errors.forbidden("Cross-site request refused", "origin_mismatch");
+    }
+    admin = devCookieAdmin(actor);
+    if (!admin) throw Errors.forbidden("Admin role required");
+  }
+  if (permission !== ANY_ADMIN && !admin.perms.has(permission)) throw adminPermissionMissing(permission);
+  return admin;
+}
 
 export function clearResponseAuthCookies(res: NextResponse) {
   const cookieNames = [
@@ -69,18 +116,31 @@ export function route<
   B extends ZodTypeAny = z.ZodUndefined,
   Q extends ZodTypeAny = z.ZodUndefined,
   P = Record<string, string>,
+  const A extends AdminRequirement | undefined = undefined,
 >(opts: {
   auth?: "required" | "optional"; // default "required"
   disableCookieCache?: boolean;
+  /**
+   * Backoffice Step 2.1: an admin route (`/api/v1/admin/*`). Requires a valid
+   * `Authorization: Backoffice <jwt>` carrying this permission (no cookie
+   * session, no origin check); the handler gets `admin`, not `actor`.
+   * `ANY_ADMIN` = any valid token. List the route in `server/admin/routes.ts`.
+   */
+  admin?: A;
+  /**
+   * The answer's allow-list (admin routes must declare one, Backoffice guide
+   * A4): the handler's result is parsed with it, so keys it doesn't list are dropped.
+   */
+  response?: ZodTypeAny;
   body?: B;
   query?: Q;
   rateLimit?: {
     policy: RateLimitPolicy;
-    key: (c: Ctx<z.infer<B>, z.infer<Q>, P>) => string;
+    key: (c: Ctx<z.infer<B>, z.infer<Q>, P, A>) => string;
   };
-  handler: (c: Ctx<z.infer<B>, z.infer<Q>, P>) => Promise<unknown | Response>;
-}) {
-  return async (
+  handler: (c: Ctx<z.infer<B>, z.infer<Q>, P, A>) => Promise<unknown | Response>;
+}): RouteHandler<P> {
+  const handlerFn = async (
     req: NextRequest,
     context?: { params?: Promise<P> | P }
   ): Promise<Response> => {
@@ -89,24 +149,42 @@ export function route<
     // Step 10.2: the path pattern, not the URL (ids and query strings stay out of the logs).
     const path = routePattern(req.nextUrl.pathname);
     let userId: string | undefined;
+    let admin: AdminActor | undefined;
     const done = (res: Response) => {
       const ms = Date.now() - started;
-      const line = { requestId, method: req.method, path, status: res.status, ms, ...(userId ? { userId } : {}) };
+      const line = {
+        requestId,
+        method: req.method,
+        path,
+        status: res.status,
+        ms,
+        ...(userId ? { userId } : {}),
+        ...(admin ? { adminId: admin.adminId ?? "dev-cookie", ...(admin.requestId ? { backofficeRequestId: admin.requestId } : {}) } : {}),
+      };
       if (res.status >= 500) log.error(line, "request failed");
       else if (ms > SLOW_REQUEST_MS) log.warn(line, "slow request");
       else log.info(line, "request");
       return res;
     };
     try {
-      // Step 10.1: a cookie-authenticated change must come from our own origin.
-      if (!isAllowedRequestOrigin(req, env.APP_URL)) {
-        throw Errors.forbidden("Cross-site request refused", "origin_mismatch");
-      }
+      let actor: Actor | null = null;
+      // Admin routes read the body first: the token signs its hash.
+      let adminRawBody: string | undefined;
+      if (opts.admin) {
+        adminRawBody = req.method === "GET" || req.method === "HEAD" ? "" : await readRawBody(req);
+        admin = await resolveAdmin(req, adminRawBody, opts.admin);
+        userId = admin.userId;
+      } else {
+        // Step 10.1: a cookie-authenticated change must come from our own origin.
+        if (!isAllowedRequestOrigin(req, env.APP_URL)) {
+          throw Errors.forbidden("Cross-site request refused", "origin_mismatch");
+        }
 
-      const actor = await getActor(req, { disableCookieCache: opts.disableCookieCache }); // session cookie OR Bearer token
-      userId = actor?.userId;
-      if ((opts.auth ?? "required") === "required" && !actor) {
-        throw Errors.unauthorized();
+        actor = await getActor(req, { disableCookieCache: opts.disableCookieCache }); // session cookie OR Bearer token
+        userId = actor?.userId;
+        if ((opts.auth ?? "required") === "required" && !actor) {
+          throw Errors.unauthorized();
+        }
       }
 
       let parsedBody: z.infer<B> = undefined as z.infer<B>;
@@ -115,8 +193,8 @@ export function route<
         // Step 10.1: JSON bodies are capped at 1 MB (uploads never carry the file).
         const declared = Number(req.headers.get("content-length") ?? "0");
         if (declared > MAX_JSON_BODY_BYTES) throw payloadTooLarge();
-        if (typeof req.text === "function") {
-          const rawText = await req.text();
+        if (adminRawBody !== undefined || typeof req.text === "function") {
+          const rawText = adminRawBody ?? (await req.text());
           if (Buffer.byteLength(rawText, "utf8") > MAX_JSON_BODY_BYTES) {
             throw payloadTooLarge();
           }
@@ -154,17 +232,20 @@ export function route<
         ? await context.params
         : ({} as P);
 
-      const ctx: Ctx<z.infer<B>, z.infer<Q>, P> = {
+      const ctx = {
         req,
         actor: actor as Actor,
+        admin: admin as Ctx<z.infer<B>, z.infer<Q>, P, A>["admin"],
         body: parsedBody,
         query: parsedQuery,
         params: resolvedParams,
         requestId,
-      };
+      } satisfies Ctx<z.infer<B>, z.infer<Q>, P, A>;
 
       if (opts.rateLimit) {
         await limit(opts.rateLimit.policy, opts.rateLimit.key(ctx));
+      } else if (admin) {
+        await limit("admin:default", admin.adminId ?? `dev:${admin.userId}`);
       } else if (actor) {
         await limit("api:default", actor.userId);
       }
@@ -176,9 +257,11 @@ export function route<
         return done(out);
       }
 
+      const data = opts.response ? opts.response.parse(out) : out;
       return done(
         NextResponse.json(
-          { data: await localizeDeletedUsers(out) },
+          // Admin answers are English (the backoffice is English only).
+          { data: opts.admin ? data : await localizeDeletedUsers(data) },
           { headers: { "x-request-id": requestId } }
         )
       );
@@ -218,13 +301,26 @@ export function route<
         { status: err.status, headers }
       );
 
-      if (err.status === 401) {
+      if (err.status === 401 && !opts.admin) {
         clearResponseAuthCookies(res);
       }
 
       return done(res);
     }
   };
+  return Object.assign(handlerFn, {
+    ...(opts.admin ? { adminPermission: opts.admin as AdminRequirement } : {}),
+    ...(opts.response ? { responseSchema: opts.response } : {}),
+  });
+}
+
+/** The body as received, capped like JSON bodies (admin routes: the token signs its hash). */
+async function readRawBody(req: NextRequest): Promise<string> {
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (declared > MAX_JSON_BODY_BYTES) throw payloadTooLarge();
+  const raw = typeof req.text === "function" ? await req.text() : "";
+  if (Buffer.byteLength(raw, "utf8") > MAX_JSON_BODY_BYTES) throw payloadTooLarge();
+  return raw;
 }
 
 /**

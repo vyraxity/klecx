@@ -31,28 +31,27 @@ For a feature that should stay off on a deployment, e.g. `DISABLED_FEATURES="voi
 
 For an emergency. It takes effect at once on the server that handles the request and **within 10 seconds** everywhere else (`FEATURE_FLAG_CACHE_MS`). The app rechecks every minute, and when the tab regains focus, to show or hide the banner and the greyed-out buttons.
 
-You need an admin account on that environment (`users.role = ADMIN`; see "Calling the admin endpoints" in `docs/observability.md`). Signed in on the site (e.g. `https://dev.klecx.com`), open the browser's developer tools → **Console** and run:
+Since Backoffice Step 2.1 the admin routes accept only a token signed with the backoffice's key (`docs/admin-api.md`); the browser console no longer works on preview or production. Until the backoffice's switches page exists (Backoffice Step 6.1), use `scripts/admin-call.mjs` from a terminal, with that environment's values in your shell (never committed, never in chat):
 
-```js
-// See every switch, whether it's on, and why it's off.
-await (await fetch("/api/v1/admin/features")).json()
-
-// Pause all AI calls (the kill switch). The reason is an internal note, never shown to users.
-await (await fetch("/api/v1/admin/features/ai", {
-  method: "PUT",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ enabled: false, reason: "provider outage" }),
-})).json()
-
-// Turn it back on.
-await (await fetch("/api/v1/admin/features/ai", {
-  method: "PUT",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ enabled: true }),
-})).json()
+```bash
+export KLECX_API_URL=https://dev.klecx.com KLECX_AUDIENCE=klecx-preview BACKOFFICE_KEY_ID=... BACKOFFICE_SIGNING_KEY='...'
 ```
 
-Replace `ai` with any key from the table. Each answer shows `enabled` (what the app does now), `disabledByEnv` (off through `DISABLED_FEATURES`: change the variable and redeploy instead) and `paused` (who paused it, when and why).
+```bash
+node scripts/admin-call.mjs GET /api/v1/admin/features
+```
+
+```bash
+node scripts/admin-call.mjs PUT /api/v1/admin/features/ai '{"enabled":false,"reason":"provider outage"}'
+```
+
+```bash
+node scripts/admin-call.mjs PUT /api/v1/admin/features/ai '{"enabled":true}'
+```
+
+Locally (`npm run dev`, not production), the old way still works until Backoffice Step 7.2: signed in with a `users.role = ADMIN` account, run `await (await fetch("/api/v1/admin/features")).json()` (or the `PUT`) in the browser console.
+
+Replace `ai` with any key from the table. Each answer shows `enabled` (what the app does now), `disabledByEnv` (off through `DISABLED_FEATURES`: change the variable and redeploy instead) and `paused` (who paused it — `byAdminId` for a backoffice admin, `byUserId` for a Klecx admin account — when and why).
 
 Every change is written to `audit_logs` (`FEATURE_PAUSED` / `FEATURE_RESUMED`, `target_id` = the key) and logged as `feature flag changed`. The pauses themselves are rows in `feature_flags` (a row means "off"). Deleting a row by hand also resumes the feature, within 10 seconds.
 

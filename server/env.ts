@@ -2,6 +2,24 @@ import "server-only";
 import { z } from "zod";
 import { FEATURE_KEYS, isFeatureKey, type FeatureKey } from "@/lib/features/flags";
 
+/** Backoffice Step 2.1: one public key the backoffice may sign admin tokens with. */
+const backofficePublicJwkSchema = z
+  .object({
+    kty: z.literal("OKP"),
+    crv: z.literal("Ed25519"),
+    x: z.string().min(40).max(64),
+    kid: z.string().min(1).max(128),
+    alg: z.literal("EdDSA").optional(),
+    use: z.literal("sig").optional(),
+  })
+  .strict();
+const backofficePublicKeysSchema = z
+  .array(backofficePublicJwkSchema)
+  .min(1)
+  .max(5)
+  .refine((keys) => new Set(keys.map((k) => k.kid)).size === keys.length);
+export type BackofficePublicJwk = z.infer<typeof backofficePublicJwkSchema>;
+
 const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema);
 
@@ -66,6 +84,28 @@ export const envSchema = z
       }
       return [...new Set(keys)] as FeatureKey[];
     }),
+    // Backoffice Step 2.1: public Ed25519 keys (JSON array of JWKs with `kid`) that may sign
+    // admin tokens, and this deployment's audience. Unset: every /api/v1/admin/* call is 401.
+    BACKOFFICE_PUBLIC_KEYS: emptyToUndefined(z.string().optional()).transform((v, ctx): BackofficePublicJwk[] | undefined => {
+      if (v === undefined) return undefined;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(v);
+      } catch {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "must be a JSON array of public JWKs" });
+        return z.NEVER;
+      }
+      const result = backofficePublicKeysSchema.safeParse(parsed);
+      if (!result.success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "must be a JSON array of Ed25519 public JWKs (kty OKP, crv Ed25519, x, kid; never the private part d), with distinct kids",
+        });
+        return z.NEVER;
+      }
+      return result.data;
+    }),
+    BACKOFFICE_AUDIENCE: emptyToUndefined(z.enum(["klecx-local", "klecx-preview", "klecx-production"]).optional()),
     BILLING_ENABLED: z
       .enum(["true", "false"])
       .default("false")

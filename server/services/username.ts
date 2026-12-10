@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/server/db/client";
 import { Errors } from "@/server/http/errors";
-import { type Actor } from "@/server/auth/session";
+import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 import {
   validateUsernameFormat,
   generateDefaultUsername,
@@ -151,12 +151,10 @@ export async function claimUsername(
 }
 
 export async function resetUsernameLimit(
-  adminActor: Actor,
+  caller: AdminCaller,
   targetUserId: string
 ): Promise<{ success: true }> {
-  if (adminActor.role !== "ADMIN") {
-    throw Errors.forbidden("Admin role required to reset username limit.");
-  }
+  const admin = requireAdminPermission(caller, "users.profile");
 
   const targetUser = await db.user.findUnique({
     where: { id: targetUserId },
@@ -174,16 +172,7 @@ export async function resetUsernameLimit(
   `;
   await refreshUserSessionCache(targetUserId);
 
-  await db.auditLog.create({
-    data: {
-      userId: adminActor.userId,
-      action: "ADMIN_RESET_USERNAME_LIMIT",
-      targetId: targetUserId,
-      metadata: {
-        resetBy: adminActor.userId,
-      },
-    },
-  });
+  await db.auditLog.create({ data: adminAuditData(admin, "ADMIN_RESET_USERNAME_LIMIT", targetUserId) });
 
   return { success: true };
 }

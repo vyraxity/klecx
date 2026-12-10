@@ -1,10 +1,11 @@
 import { route } from "@/server/http/route";
-import { freezeCreditsSchema } from "@/lib/schemas/admin";
+import { adminOkDto, freezeCreditsSchema } from "@/lib/schemas/admin";
 import { freezeCredits } from "@/server/services/account-moderation";
 
-/** Step 8.6 (admins only): freeze an account's credits (nothing may spend them). */
+/** Step 8.6: freeze an account's credits (nothing may spend them). */
 export const POST = route({
-  disableCookieCache: true,
+  admin: "users.moderate",
   body: freezeCreditsSchema,
-  handler: ({ actor, body, params }) => freezeCredits(actor, params.id as string, body),
+  response: adminOkDto,
+  handler: ({ admin, body, params }) => freezeCredits(admin, params.id as string, body),
 });

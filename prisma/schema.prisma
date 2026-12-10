@@ -835,18 +835,31 @@ model Promotion {
   @@map("promotions")
 }
 
-model AuditLog {
-  id        String   @id @default(uuid(7))
-  userId    String   @map("user_id")
-  action    String
-  targetId  String?  @map("target_id")
-  metadata  Json?
-  createdAt DateTime @default(now()) @map("created_at")
+/// Backoffice Step 2.1: who acted. USER = a Klecx account (`user_id`), ADMIN = a
+/// backoffice staff member (`admin_id`, `admin_email`; `user_id` only on the
+/// local dev-cookie path), SYSTEM = a job or webhook. The person acted on is `target_id`.
+enum AuditActorType {
+  USER
+  ADMIN
+  SYSTEM
+}
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+model AuditLog {
+  id         String         @id @default(uuid(7))
+  actorType  AuditActorType @default(USER) @map("actor_type")
+  userId     String?        @map("user_id")
+  adminId    String?        @map("admin_id")
+  adminEmail String?        @map("admin_email")
+  action     String
+  targetId   String?        @map("target_id")
+  metadata   Json?
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([action, createdAt])
+  @@index([targetId, createdAt])
   @@map("audit_logs")
 }
 
@@ -945,20 +958,20 @@ enum EmailStatus {
 }
 
 model Notification {
-  id          String      @id @default(uuid(7))
-  userId      String      @map("user_id")
-  type        String
-  payload     Json
-  dedupeKey   String?     @map("dedupe_key")
-  status      NotifStatus @default(UNREAD)
-  emailStatus EmailStatus @default(NONE) @map("email_status")
+  id                 String      @id @default(uuid(7))
+  userId             String      @map("user_id")
+  type               String
+  payload            Json
+  dedupeKey          String?     @map("dedupe_key")
+  status             NotifStatus @default(UNREAD)
+  emailStatus        EmailStatus @default(NONE) @map("email_status")
   /// Step 10.3: delivery attempts so far (the inline send counts as one) and
   /// when the `send-emails` job may try again (null: nothing left to try).
-  emailAttempts      Int       @default(0) @map("email_attempts")
-  emailNextAttemptAt DateTime? @map("email_next_attempt_at")
-  createdAt   DateTime    @default(now()) @map("created_at")
-  readAt      DateTime?   @map("read_at")
-  dismissedAt DateTime?   @map("dismissed_at")
+  emailAttempts      Int         @default(0) @map("email_attempts")
+  emailNextAttemptAt DateTime?   @map("email_next_attempt_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  readAt             DateTime?   @map("read_at")
+  dismissedAt        DateTime?   @map("dismissed_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1255,10 +1268,12 @@ model JobRun {
 /// "off"; deleting it lifts the pause. Keys are `FEATURE_KEYS` in `lib/features/flags.ts`.
 /// Read by every server instance at most every 10 s; changes go to `audit_logs`.
 model FeatureFlag {
-  key         String   @id
-  reason      String?
-  updatedById String?  @map("updated_by_id")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  key              String   @id
+  reason           String?
+  updatedById      String?  @map("updated_by_id")
+  /// Backoffice Step 2.1: the backoffice admin who paused it (`updated_by_id` is a Klecx account).
+  updatedByAdminId String?  @map("updated_by_admin_id")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("feature_flags")
 }

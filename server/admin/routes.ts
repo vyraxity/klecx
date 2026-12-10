@@ -1,0 +1,32 @@
+import type { AdminPermission } from "@/lib/admin/permissions";
+
+/**
+ * Backoffice Step 2.1 — every admin route, with the permission it needs.
+ * `GET /api/v1/admin/meta` returns this list (the backoffice's contract test
+ * reads it); `__tests__/step-bo-2-1-admin-api-auth.test.ts` fails when a
+ * route file under `app/api/v1/admin` and this list disagree.
+ * `permission: null` = any valid backoffice token.
+ */
+export type AdminRouteEntry = {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** The URL pattern; `:name` for a `[name]` folder. */
+  path: string;
+  permission: AdminPermission | null;
+};
+
+export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
+  { method: "GET", path: "/api/v1/admin/meta", permission: null },
+  { method: "POST", path: "/api/v1/admin/users/:id/suspend", permission: "users.moderate" },
+  { method: "POST", path: "/api/v1/admin/users/:id/unsuspend", permission: "users.moderate" },
+  { method: "POST", path: "/api/v1/admin/users/:id/freeze-credits", permission: "users.moderate" },
+  { method: "POST", path: "/api/v1/admin/users/:id/unfreeze-credits", permission: "users.moderate" },
+  { method: "POST", path: "/api/v1/admin/users/:id/reset-two-factor", permission: "users.security" },
+  { method: "POST", path: "/api/v1/admin/users/:id/purge-deleted", permission: "users.erase" },
+  { method: "POST", path: "/api/v1/admin/users/:id/reset-username-limit", permission: "users.profile" },
+  { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
+  { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },
+  { method: "GET", path: "/api/v1/admin/alerts", permission: "alerts.read" },
+  { method: "POST", path: "/api/v1/admin/alerts/run", permission: "alerts.manage" },
+  { method: "GET", path: "/api/v1/admin/metrics", permission: "metrics.read" },
+  { method: "POST", path: "/api/v1/admin/monitoring/test-error", permission: "alerts.manage" },
+];

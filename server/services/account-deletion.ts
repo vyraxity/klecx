@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { db } from "@/server/db/client";
 import { ApiError, Errors } from "@/server/http/errors";
 import type { Actor } from "@/server/auth/session";
+import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 import { verifySensitiveActionAuth } from "@/server/services/session";
 import { revokeAllSessions } from "@/server/services/account-moderation";
 import { cancelSubscriptionForAccountDeletion } from "@/server/services/billing";
@@ -426,10 +427,10 @@ export async function purgeDueAccounts(now: Date = new Date(), limit = 20): Prom
 }
 
 /** Admins (support, a verified erasure request): erase now; only for an account already deleted. */
-export async function adminPurgeDeletedAccount(actor: Actor, userId: string, force: boolean) {
-  if (actor.role !== "ADMIN") throw Errors.forbidden("Admin role required");
+export async function adminPurgeDeletedAccount(caller: AdminCaller, userId: string, force: boolean) {
+  const admin = requireAdminPermission(caller, "users.erase");
   const result = await purgeDeletedAccount(userId, { force });
-  await db.auditLog.create({ data: { userId: actor.userId, action: "ADMIN_PURGE_DELETED_ACCOUNT", targetId: userId, metadata: { force } } });
+  await db.auditLog.create({ data: adminAuditData(admin, "ADMIN_PURGE_DELETED_ACCOUNT", userId, { force }) });
   return result;
 }
 

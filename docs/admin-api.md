@@ -1,0 +1,89 @@
+# Admin API (`/api/v1/admin/*`)
+
+Built in Backoffice Step 2.1 (`Klecx_Backoffice_Implementation_Guide.md` in `vyraxity/klecx-backoffice`, sections A2–A4). The **Klecx Backoffice** is a separate app with its own database. It never reads Klecx's database: every admin screen and action calls these routes, which run Klecx's own services.
+
+## Authentication
+
+Every call carries a token the backoffice signs **for that request**:
+
+```
+Authorization: Backoffice <jwt>
+Idempotency-Key: <one per form submission>   (writes)
+```
+
+The JWT (EdDSA / Ed25519, header `kid`) holds:
+
+| Claim | Meaning |
+| --- | --- |
+| `iss` | `klecx-backoffice` |
+| `aud` | the Klecx environment: `klecx-local`, `klecx-preview` or `klecx-production` (`BACKOFFICE_AUDIENCE`) |
+| `sub`, `email` | the backoffice admin's id and email (written to `audit_logs`) |
+| `perms` | the admin's permissions at that moment (computed from their roles) |
+| `iat`, `exp` | at most 60 s apart; ±30 s clock skew accepted |
+| `jti` | random id, refused if seen in the last 120 s (Upstash Redis `admin:jti:<jti>`; in memory locally and in tests; fails closed when Redis errors) |
+| `htm`, `htu` | the HTTP method and the path + query string, exactly as requested |
+| `bh` | base64url SHA-256 of the body exactly as sent; **required for every method but GET/HEAD** (the hash of `""` when there is no body) |
+| `rid` | the backoffice request id: logged by both apps and stored in the audit row |
+| `reason` | optional, the admin's reason, stored in the audit row |
+
+`server/http/admin-token.ts` verifies all of it; `server/testing/admin-token.ts` signs test tokens the same way the backoffice does.
+
+Admin routes accept **only** this token: no cookie session, so no origin check and no CSRF. **Exception until Backoffice Step 7.2:** outside production (`NODE_ENV !== "production"`) a request **without** a `Backoffice` token may use a normal Klecx session cookie of an account with `User.role = ADMIN` (every permission, same-origin only). In production that path is closed: no token → 401.
+
+## Errors
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `admin_token_invalid` | no token, or any check above failed (the reason is only logged: `admin token refused`, `failure`), or the keys/audience aren't configured |
+| 403 | `admin_permission_missing` | valid token without the route's permission (`details.permission`) |
+| 401 / 403 | `unauthorized` / `forbidden` | dev cookie path only: signed out / not `role = ADMIN` |
+| 429 | `rate_limited` | more than 300 calls a minute by one admin (`admin:default`) |
+
+Other errors are the services' own (`{ error: { code, message, details?, requestId } }`).
+
+## Permissions
+
+The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permissions.ts`. The backoffice's contract test fails if a route here names one its catalog doesn't have, so a new permission is added **there first**.
+
+## Routes
+
+`server/admin/routes.ts` lists every route with its permission; `GET /api/v1/admin/meta` returns that list.
+
+| Method and path | Permission | Service |
+| --- | --- | --- |
+| `GET /api/v1/admin/meta` | any valid token | environment (`BACKOFFICE_AUDIENCE`), version (`VERCEL_GIT_COMMIT_SHA`), permissions, routes |
+| `POST /api/v1/admin/users/:id/suspend` `{ reason, freezeCredits? }` | `users.moderate` | `suspendUser()` |
+| `POST /api/v1/admin/users/:id/unsuspend` | `users.moderate` | `unsuspendUser()` |
+| `POST /api/v1/admin/users/:id/freeze-credits` `{ reason }` | `users.moderate` | `freezeCredits()` |
+| `POST /api/v1/admin/users/:id/unfreeze-credits` | `users.moderate` | `unfreezeCredits()` |
+| `POST /api/v1/admin/users/:id/reset-two-factor` | `users.security` | `adminResetTwoFactor()` |
+| `POST /api/v1/admin/users/:id/purge-deleted` `{ force? }` | `users.erase` | `adminPurgeDeletedAccount()` |
+| `POST /api/v1/admin/users/:id/reset-username-limit` | `users.profile` | `resetUsernameLimit()` |
+| `GET /api/v1/admin/features` | `features.read` | `listFeatureFlags()` |
+| `PUT /api/v1/admin/features/:key` `{ enabled, reason? }` | `features.manage` | `setFeatureFlag()` |
+| `GET /api/v1/admin/alerts?limit` | `alerts.read` | `listAlerts()` |
+| `POST /api/v1/admin/alerts/run` | `alerts.manage` | `runAlertChecks()` |
+| `GET /api/v1/admin/metrics?from&to` | `metrics.read` | `getBusinessMetrics()` |
+| `POST /api/v1/admin/monitoring/test-error` | `alerts.manage` | throws on purpose (Sentry drill) |
+
+## Privacy
+
+Admins manage accounts and money, not content (guide A4). Every admin route declares `response:`, a zod **allow-list** in `lib/schemas/admin/responses.ts`; `route()` parses the handler's result with it, so unlisted keys never leave Klecx. `__tests__/step-bo-2-1-admin-dto-privacy.test.ts` fails when a schema or a real answer contains a forbidden key (`title`, `content`, `text`, `prompt`, `body`, `markdown`, `token`, `secret`, `answer`, `transcript`, …) that its `ALLOWED` map doesn't name with a reason. Admin answers are English and skip the deleted-user name translation.
+
+## Audit
+
+Admin actions write `audit_logs` with `actor_type = ADMIN`, `admin_id` and `admin_email` from the token, `target_id` = the person (or the feature key), and in `metadata` the `backofficeRequestId`, `reason` and `idempotencyKey`. `user_id` is null for backoffice staff; on the dev cookie path it is the Klecx admin account. Build the row with `adminAuditData()` (`server/admin/actor.ts`). Rows written before the migration by Klecx `ADMIN` accounts were marked `ADMIN` by the migration.
+
+## Adding an admin route
+
+1. Put the business rule in a service (or reuse one). It takes an `AdminCaller` and starts with `requireAdminPermission(caller, "<permission>")`, so it is safe however it is reached; it writes `adminAuditData(...)` for every change.
+2. The route: `route({ admin: "<permission>", body?, query?, response: <dto>, handler: ({ admin, … }) => service(admin, …) })`. The handler gets `admin`, never `actor`.
+3. Add the response allow-list to `lib/schemas/admin/responses.ts` (no content), and the route to `server/admin/routes.ts`.
+4. Tests: a service test, and the two Step 2.1 suites cover the token, permission and privacy checks automatically once the route is listed (add a sample body in `sample()` of `__tests__/step-bo-2-1-admin-api-auth.test.ts` if the route has one). If the route takes an id, add its row to the two-user suite.
+5. Update `ADMIN_CONSOLE.md` (mark the entry as built in the Backoffice step).
+
+## Keys
+
+`node scripts/generate-signing-key.mjs <local|preview|production>` prints a new key pair: the private JWK and its `kid` go into the **backoffice's** environment (`BACKOFFICE_SIGNING_KEY`, `BACKOFFICE_KEY_ID`), the public JWK into **Klecx's** (`BACKOFFICE_PUBLIC_KEYS`). One pair per environment (Vercel: Preview scoped to `dev`, and Production); never in git or chat. A private key in `BACKOFFICE_PUBLIC_KEYS` stops Klecx from starting.
+
+**Rotation:** generate a new pair; add the new public JWK to Klecx's `BACKOFFICE_PUBLIC_KEYS` array (keep the old one) and redeploy Klecx; switch the backoffice's `BACKOFFICE_SIGNING_KEY` + `BACKOFFICE_KEY_ID` and redeploy it; remove the old public JWK from Klecx and redeploy.
