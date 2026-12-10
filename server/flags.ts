@@ -2,8 +2,8 @@ import "server-only";
 import { db } from "@/server/db/client";
 import { env } from "@/server/env";
 import { log, errInfo } from "@/server/log";
-import { ApiError, Errors } from "@/server/http/errors";
-import type { Actor } from "@/server/auth/session";
+import { ApiError } from "@/server/http/errors";
+import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 import {
   AI_PAUSED_CODE,
   FEATURE_FLAG_CACHE_MS,
@@ -20,10 +20,6 @@ import {
  * `FEATURE_FLAG_CACHE_MS`; if the table can't be read, the last known pauses
  * stay in force (none before the first successful read).
  */
-
-function requireAdmin(actor: Actor) {
-  if (actor.role !== "ADMIN") throw Errors.forbidden("Admin role required");
-}
 
 interface PauseInfo {
   reason: string | null;
@@ -106,13 +102,20 @@ export interface AdminFeatureState {
   enabled: boolean;
   /** Off through `DISABLED_FEATURES`: an admin can't turn it on (change the variable and redeploy). */
   disabledByEnv: boolean;
-  /** An admin's runtime pause, if any. */
-  paused: { reason: string | null; since: string; byUserId: string | null } | null;
+  /**
+   * An admin's runtime pause, if any: `byAdminId` = the backoffice admin,
+   * `byUserId` = a Klecx `ADMIN` account (local dev-cookie path, and pauses from before Backoffice Step 2.1).
+   */
+  paused: { reason: string | null; since: string; byUserId: string | null; byAdminId: string | null } | null;
 }
 
 /** Admins: every feature with where its state comes from. Reads the table directly (no cache). */
-export async function listFeatureFlags(actor: Actor): Promise<AdminFeatureState[]> {
-  requireAdmin(actor);
+export async function listFeatureFlags(caller: AdminCaller): Promise<AdminFeatureState[]> {
+  requireAdminPermission(caller, "features.read");
+  return readFeatureStates();
+}
+
+async function readFeatureStates(): Promise<AdminFeatureState[]> {
   const rows = await db.featureFlag.findMany();
   const byKey = new Map(rows.map((r) => [r.key, r]));
   return FEATURE_KEYS.map((key) => {
@@ -122,7 +125,12 @@ export async function listFeatureFlags(actor: Actor): Promise<AdminFeatureState[
       enabled: !disabledByEnv(key) && !row,
       disabledByEnv: disabledByEnv(key),
       paused: row
-        ? { reason: row.reason, since: row.updatedAt.toISOString(), byUserId: row.updatedById }
+        ? {
+            reason: row.reason,
+            since: row.updatedAt.toISOString(),
+            byUserId: row.updatedById,
+            byAdminId: row.updatedByAdminId,
+          }
         : null,
     };
   });
@@ -134,34 +142,28 @@ export async function listFeatureFlags(actor: Actor): Promise<AdminFeatureState[
  * Resuming doesn't override `DISABLED_FEATURES`. Every change is written to `audit_logs`.
  */
 export async function setFeatureFlag(
-  actor: Actor,
+  caller: AdminCaller,
   key: FeatureKey,
   input: { enabled: boolean; reason?: string }
 ): Promise<AdminFeatureState> {
-  requireAdmin(actor);
+  const admin = requireAdminPermission(caller, "features.manage");
   const reason = input.reason?.trim() || null;
+  const audit = adminAuditData(admin, input.enabled ? "FEATURE_RESUMED" : "FEATURE_PAUSED", key, reason ? { reason } : undefined);
   if (input.enabled) {
-    await db.$transaction([
-      db.featureFlag.deleteMany({ where: { key } }),
-      db.auditLog.create({
-        data: { userId: actor.userId, action: "FEATURE_RESUMED", targetId: key, metadata: reason ? { reason } : undefined },
-      }),
-    ]);
+    await db.$transaction([db.featureFlag.deleteMany({ where: { key } }), db.auditLog.create({ data: audit })]);
   } else {
+    const by = { reason, updatedById: admin.userId ?? null, updatedByAdminId: admin.adminId };
     await db.$transaction([
-      db.featureFlag.upsert({
-        where: { key },
-        create: { key, reason, updatedById: actor.userId },
-        update: { reason, updatedById: actor.userId },
-      }),
-      db.auditLog.create({
-        data: { userId: actor.userId, action: "FEATURE_PAUSED", targetId: key, metadata: reason ? { reason } : undefined },
-      }),
+      db.featureFlag.upsert({ where: { key }, create: { key, ...by }, update: by }),
+      db.auditLog.create({ data: audit }),
     ]);
   }
-  log.warn({ feature: key, enabled: input.enabled, adminId: actor.userId }, "feature flag changed");
+  log.warn(
+    { feature: key, enabled: input.enabled, adminId: admin.adminId ?? `dev:${admin.userId}` },
+    "feature flag changed"
+  );
   cache = null;
-  const states = await listFeatureFlags(actor);
+  const states = await readFeatureStates();
   return states.find((s) => s.key === key)!;
 }
 
