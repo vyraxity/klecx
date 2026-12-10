@@ -97,7 +97,7 @@ beforeAll(async () => {
       gen({ createdAt: D("02T12:00:00"), startedAt: D("02T12:00:00"), firstTokenAt: D("02T12:00:01"), finishedAt: D("02T12:00:05"), usage: { inputTokens: 1_000_000, outputTokens: 100_000, thoughtTokens: 0, searches: 2 } }),
       // Free: a failed answer (provider unavailable), no usage → cost 0.
       gen({ createdAt: D("02T13:00:00"), status: "FAILED", errorCode: "unavailable" }),
-      // Pro: a standard answer, 200k in, 20k out + 10k thought → (200,000 × 1.5 + 30,000 × 7.5) / 1e6 = 0.3 + 0.225 = 0.525
+      // Pro: a standard answer in 2001 (pre-2027 provider price $0.75 / $3.75), 200k in, 20k out + 10k thought → (200,000 × 0.75 + 30,000 × 3.75) / 1e6 = 0.15 + 0.1125 = 0.2625
       gen({ actorId: PRO.id, billedAccountId: PRO.acc, modelKey: "text-standard", createdAt: D("03T12:00:00"), startedAt: D("03T12:00:00"), firstTokenAt: D("03T12:00:03"), finishedAt: D("03T12:00:09"), usage: { inputTokens: 200_000, outputTokens: 20_000, thoughtTokens: 10_000 } }),
       // Pro: read-aloud, 100 s and 1,500 chars at 2001 prices → 100 × 0.00015 + ceil(1500/4)=375 × 0.5 / 1e6 = 0.015 + 0.0001875
       gen({ actorId: PRO.id, billedAccountId: PRO.acc, kind: "SPEECH", modelKey: "speech", createdAt: D("03T14:00:00"), usage: { seconds: 100, chars: 1500 } }),
@@ -247,7 +247,7 @@ describe("provider cost and business metrics (hand calculation)", () => {
   test("the metrics equal the hand calculation", async () => {
     const m = await computeMetrics(FROM, TO);
     const free = 0.25 + 0.15 + 2 * PROVIDER_SEARCH_USD; // 0.428
-    const pro = 0.525 + 0.0151875 + 0.00065;
+    const pro = 0.2625 + 0.0151875 + 0.00065;
 
     expect(m.generations).toMatchObject({ total: 7, completed: 6, failed: 1, failuresByCategory: { unavailable: 1 } });
     expect(m.generations.successRate).toBeCloseTo(6 / 7, 4);

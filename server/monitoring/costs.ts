@@ -1,12 +1,20 @@
 import "server-only";
-import { MODEL_CATALOG, isModelKey, CREDIT_USD, GROUNDING_SURCHARGE_CREDITS } from "@/lib/ai/model-catalog";
-import { speechPrices } from "@/lib/speech/pricing";
+import { CREDIT_USD, GROUNDING_SURCHARGE_CREDITS } from "@/lib/ai/model-catalog";
+import {
+  DAILY_SEARCH_REQUEST_CAP,
+  FREE_SEARCH_REQUESTS_PER_MONTH,
+  getProviderPrice,
+} from "@/lib/ai/provider-prices";
 
 /**
- * Step 10.2 — what an AI call cost us at the provider, in USD, from the usage
- * recorded on its `Generation` and the prices in `lib/ai/model-catalog.ts`
- * (the same prices credits are computed from). Used by the metrics and the
- * cost alerts. A call with no usage recorded costs 0 here.
+ * Step 10.2 / Backoffice Step 3.1 — what an AI call cost us at the provider,
+ * in USD, from the usage recorded on its `Generation` and the **provider**
+ * price book (`lib/ai/provider-prices.ts`) at the call's start time. Used by
+ * the metrics, the cost alerts and `ai_cost_records`. A call with no usage
+ * recorded costs 0 here.
+ *
+ * Customer credit charges stay in `lib/ai/model-catalog.ts` and
+ * `lib/speech/pricing.ts` and are unaffected.
  */
 
 /**
@@ -17,18 +25,14 @@ import { speechPrices } from "@/lib/speech/pricing";
  * several queries. Costs here ignore the free allowance (it's per account and
  * month); the metrics show the month's count against it.
  */
-export const PROVIDER_SEARCH_USD = 0.014;
+export const PROVIDER_SEARCH_USD = getProviderPrice("search")?.perSearchQuery ?? 0.014;
 
-/** Grounded requests free per month (account-wide, all Gemini 3+ models). */
-export const FREE_SEARCH_REQUESTS_PER_MONTH = 5000;
-
-/** The provider's daily cap on grounded requests (account-wide). */
-export const DAILY_SEARCH_REQUEST_CAP = 1500;
+export { FREE_SEARCH_REQUESTS_PER_MONTH, DAILY_SEARCH_REQUEST_CAP };
 
 /** What we charge for one search, USD (the credit surcharge). */
 export const SEARCH_SURCHARGE_USD = GROUNDING_SURCHARGE_CREDITS * CREDIT_USD;
 
-type Usage = {
+export type Usage = {
   inputTokens?: unknown;
   outputTokens?: unknown;
   thoughtTokens?: unknown;
@@ -60,12 +64,15 @@ export function searchQueriesOf(raw: unknown): number {
 }
 
 /** The search requests' own cost: queries + their tokens on the economy model. */
-export function searchCostUsd(raw: unknown): number {
+export function searchCostUsd(raw: unknown, at: Date = new Date()): number {
   const u = readUsage(raw);
-  const economy = MODEL_CATALOG["text-economy"].priceUsdPerM ?? { in: 0, out: 0 };
+  const perQuery = getProviderPrice("search", at)?.perSearchQuery ?? 0;
+  const economy = getProviderPrice("text-economy", at);
+  const economyIn = economy?.in ?? 0;
+  const economyOut = economy?.out ?? 0;
   return (
-    searchQueriesOf(raw) * PROVIDER_SEARCH_USD +
-    (num(u.searchInputTokens) * economy.in + num(u.searchOutputTokens) * economy.out) / 1_000_000
+    searchQueriesOf(raw) * perQuery +
+    (num(u.searchInputTokens) * economyIn + num(u.searchOutputTokens) * economyOut) / 1_000_000
   );
 }
 
@@ -81,21 +88,29 @@ export interface CostInput {
 export function generationCostUsd(g: CostInput): number {
   const u = readUsage(g.usage);
   if (g.kind === "SPEECH") {
-    const p = speechPrices(g.createdAt);
-    return num(u.seconds) * p.usdPerAudioSecond + (Math.ceil(num(u.chars) / 4) * p.usdPerMillionInputTokens) / 1_000_000;
+    // Failed read-aloud rows keep the pre-call estimate in `usage.seconds`.
+    if (g.status !== "COMPLETED") return 0;
+    const p = getProviderPrice("speech-natural", g.createdAt);
+    if (!p) return 0;
+    return (
+      num(u.seconds) * (p.perAudioSecond ?? 0) +
+      (Math.ceil(num(u.chars) / 4) * (p.ttsTextIn ?? 0)) / 1_000_000
+    );
   }
-  if (!isModelKey(g.modelKey)) return 0;
-  const model = MODEL_CATALOG[g.modelKey];
-  if (model.kind === "IMAGE") {
+  const p = getProviderPrice(g.modelKey, g.createdAt);
+  if (!p) return 0;
+  if (g.kind === "IMAGE" || p.perImage !== undefined) {
     // An image is billed by the provider only when one was produced.
-    return g.status === "COMPLETED" ? (num(u.images) || 1) * (model.priceUsdPerImage ?? 0) : 0;
+    return g.status === "COMPLETED" ? (num(u.images) || 1) * (p.perImage ?? 0) : 0;
   }
-  const price = model.priceUsdPerM ?? { in: 0, out: 0 };
+  const textIn = p.in ?? 0;
+  const audioIn = p.audioIn ?? textIn;
+  const out = p.out ?? 0;
   // Audio input (voice) has its own price; the rest of the input is text.
-  const audio = Math.min(num(u.audioInputTokens), num(u.inputTokens));
-  const audioPrice = model.priceUsdPerMAudioIn ?? price.in;
+  const inputTokens = num(u.inputTokens);
+  const audio = Math.min(num(u.audioInputTokens), inputTokens);
   const tokens =
-    ((num(u.inputTokens) - audio) * price.in + audio * audioPrice + (num(u.outputTokens) + num(u.thoughtTokens)) * price.out) /
+    ((inputTokens - audio) * textIn + audio * audioIn + (num(u.outputTokens) + num(u.thoughtTokens)) * out) /
     1_000_000;
-  return tokens + searchCostUsd(g.usage);
+  return tokens + searchCostUsd(g.usage, g.createdAt);
 }

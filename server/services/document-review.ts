@@ -1,5 +1,6 @@
 import "server-only";
 import { assertAiFeature } from "@/server/flags";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { firstTokenMarker } from "@/server/services/generation-timing";
 import { log, errInfo } from "@/server/log";
 import crypto from "node:crypto";
@@ -768,8 +769,14 @@ export async function startDocumentReview(
         await settle(billedAccountId, generationId, chargedCredits, settleKey);
         await db.generation.update({
           where: { id: generationId },
-          data: { status: "COMPLETED", finishedAt: new Date(), chargedCredits },
+          data: {
+            status: "COMPLETED",
+            finishedAt: new Date(),
+            chargedCredits,
+            usage: { inputTokens, outputTokens, thoughtTokens },
+          },
         });
+        await recordAiCostSafe(generationId);
 
         send("summary", {
           total: created,
@@ -792,6 +799,7 @@ export async function startDocumentReview(
               finishedAt: new Date(),
             },
           });
+          await recordAiCostSafe(generationId);
         } catch {
           // Nothing more can be done here; the generation stays RUNNING for
           // the clean-up of stuck generations to find.

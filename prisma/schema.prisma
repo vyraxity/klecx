@@ -1262,3 +1262,44 @@ model FeatureFlag {
 
   @@map("feature_flags")
 }
+
+/// Backoffice Step 3.1: permanent per-call AI cost record (counts and amounts
+/// only; no workspace id, no titles, no content, no foreign keys so rows
+/// outlive purged workspaces and anonymized accounts). `id` equals the
+/// `Generation.id` it came from. Amounts are integer micro-USD (1 USD = 1e6).
+model AiCostRecord {
+  id                    String    @id
+  createdAt             DateTime  @map("created_at")
+  finishedAt            DateTime? @map("finished_at")
+  kind                  GenKind
+  status                GenStatus
+  modelKey              String    @map("model_key")
+  providerModelId       String    @map("provider_model_id")
+  billedAccountId       String    @map("billed_account_id")
+  actorId               String    @map("actor_id")
+  payerPlan             PlanKey   @map("payer_plan")
+  /// "month" | "year" for paid plans; null for FREE.
+  payerInterval         String?   @map("payer_interval")
+  inputTokens           Int       @default(0) @map("input_tokens")
+  audioInputTokens      Int       @default(0) @map("audio_input_tokens")
+  outputTokens          Int       @default(0) @map("output_tokens")
+  thoughtTokens         Int       @default(0) @map("thought_tokens")
+  searches              Int       @default(0)
+  searchQueries         Int       @default(0) @map("search_queries")
+  searchInputTokens     Int       @default(0) @map("search_input_tokens")
+  searchOutputTokens    Int       @default(0) @map("search_output_tokens")
+  audioSeconds          Float     @default(0) @map("audio_seconds")
+  chars                 Int       @default(0)
+  images                Int       @default(0)
+  providerCostMicroUsd  Int       @default(0) @map("provider_cost_micro_usd")
+  creditsCharged        Int       @default(0) @map("credits_charged")
+  listValueMicroUsd     Int       @default(0) @map("list_value_micro_usd")
+  realizedValueMicroUsd Int       @default(0) @map("realized_value_micro_usd")
+  usdPerCreditMicro     Int       @default(0) @map("usd_per_credit_micro")
+  priceBookVersion      String    @map("price_book_version")
+
+  @@index([createdAt])
+  @@index([billedAccountId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("ai_cost_records")
+}

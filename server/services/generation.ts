@@ -12,6 +12,7 @@ import {
 } from "@/server/services/web-search";
 import "server-only";
 import { reapStuckGenerations } from "@/server/jobs/reap";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { firstTokenMarker } from "@/server/services/generation-timing";
 import { log, errInfo } from "@/server/log";
 import crypto from "node:crypto";
@@ -136,12 +137,16 @@ async function resolveEffectiveUserPlan(
 async function generateWorkspaceTitle(
   workspaceId: string,
   prompt: string,
+  actorId: string,
+  billedAccountId: string,
   provider?: AiProvider
 ) {
+  const startedAt = new Date();
   try {
     const activeProvider = provider || customProviderForTesting || undefined;
     const titlePrompt = `Summarize the following user request into a concise 3 to 6 word title. Do not include quotes, markdown, or punctuation:\n\n${prompt}`;
     let generatedTitle = "";
+    const titleUsage = { inputTokens: 0, outputTokens: 0, thoughtTokens: 0 };
 
     const stream = streamAi(
       {
@@ -158,8 +163,45 @@ async function generateWorkspaceTitle(
     for await (const ev of stream) {
       if (ev.type === "text_delta") {
         generatedTitle += ev.text;
+      } else if (ev.type === "usage") {
+        titleUsage.inputTokens += ev.inputTokens;
+        titleUsage.outputTokens += ev.outputTokens;
+        titleUsage.thoughtTokens += ev.thoughtTokens ?? 0;
       }
     }
+
+    const finishedAt = new Date();
+    const inputTokens = titleUsage.inputTokens || estimateTokens(titlePrompt);
+    const outputTokens = titleUsage.outputTokens || estimateTokens(generatedTitle);
+    const titleGenId = crypto.randomUUID();
+    const titleModel = getModel("text-economy");
+
+    await db.generation
+      .create({
+        data: {
+          id: titleGenId,
+          workspaceId: null,
+          actorId,
+          billedAccountId,
+          kind: "TITLE",
+          status: "COMPLETED",
+          modelKey: "text-economy",
+          providerModelId: titleModel.providerModelId,
+          promptVersion: "title-1",
+          idempotencyKey: `title_${titleGenId}`,
+          reservedCredits: 0,
+          chargedCredits: 0,
+          usage: {
+            inputTokens,
+            outputTokens,
+            thoughtTokens: titleUsage.thoughtTokens,
+          },
+          startedAt,
+          finishedAt,
+        },
+      })
+      .then(() => recordAiCostSafe(titleGenId))
+      .catch(() => {});
 
     const cleanTitle = generatedTitle.replace(/["'\n\r]/g, "").trim();
     const finalTitle =
@@ -379,12 +421,14 @@ async function executeDetachedGeneration(params: {
           data: {
             status: "COMPLETED",
             chargedCredits,
+            usage: { images: 1 },
             finishedAt: new Date(),
           },
         });
 
         return attachment;
       });
+      await recordAiCostSafe(generationId);
 
       active.currentContent = createdAttachment.id;
       active.tokensEmitted = true;
@@ -407,7 +451,7 @@ async function executeDetachedGeneration(params: {
       });
 
       if (isFirstTurn) {
-        generateWorkspaceTitle(workspaceId, prompt, activeProvider).catch(() => {});
+        generateWorkspaceTitle(workspaceId, prompt, actorId, billedAccountId, activeProvider).catch(() => {});
       }
       return;
     }
@@ -738,6 +782,7 @@ async function executeDetachedGeneration(params: {
       }
       return [];
     });
+    await recordAiCostSafe(generationId);
 
     // Stage: done
     broadcastEvent(active, "status", { stage: "done" });
@@ -755,7 +800,7 @@ async function executeDetachedGeneration(params: {
     });
 
     if (isFirstTurn) {
-      generateWorkspaceTitle(workspaceId, prompt, activeProvider).catch(() => {});
+      generateWorkspaceTitle(workspaceId, prompt, actorId, billedAccountId, activeProvider).catch(() => {});
     }
   } catch (err: unknown) {
     const isCancelled =
@@ -801,6 +846,7 @@ async function executeDetachedGeneration(params: {
             },
           })
           .catch(() => {});
+        await recordAiCostSafe(generationId);
 
         await db.responseVersion
           .update({
@@ -843,6 +889,7 @@ async function executeDetachedGeneration(params: {
           },
         })
         .catch(() => {});
+      await recordAiCostSafe(generationId);
 
       await db.responseVersion
         .update({
@@ -878,6 +925,7 @@ async function executeDetachedGeneration(params: {
           },
         })
         .catch(() => {});
+      await recordAiCostSafe(generationId);
 
       await db.responseVersion
         .update({
@@ -1687,9 +1735,13 @@ export async function cancelGeneration(actor: Actor, generationId: string) {
       data: {
         status: "CANCELLED",
         chargedCredits,
+        ...(active.currentContent.length > 0
+          ? { usage: { outputTokens: estimatedOutput } }
+          : {}),
         finishedAt: new Date(),
       },
     });
+    await recordAiCostSafe(generationId);
 
     if (gen.versionId) {
       await db.responseVersion.update({
@@ -1721,6 +1773,7 @@ export async function cancelGeneration(actor: Actor, generationId: string) {
         finishedAt: new Date(),
       },
     });
+    await recordAiCostSafe(generationId);
 
     if (gen.versionId) {
       await db.responseVersion.update({

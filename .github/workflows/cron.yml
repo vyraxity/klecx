@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      FREQUENT_JOBS: reap-generations reap-ask-messages send-emails
+      FREQUENT_JOBS: reap-generations reap-ask-messages send-emails record-ai-costs
       HOURLY_JOBS: orphan-attachments expire-ownership-transfers run-alerts
       DAILY_JOBS: expire-invites-shares purge-deleted delete-accounts enforce-member-limits refresh-credit-periods purge-support-screenshots purge-speech-cache reconcile-billing prune-job-runs
     steps:

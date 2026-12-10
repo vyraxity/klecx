@@ -1,5 +1,6 @@
 import "server-only";
 import { assertAiFeature } from "@/server/flags";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { firstTokenMarker } from "@/server/services/generation-timing";
 import { log, errInfo } from "@/server/log";
 import crypto from "node:crypto";
@@ -1564,6 +1565,7 @@ export async function streamAnnotationAnswer(
             },
           },
         });
+        await recordAiCostSafe(generationId);
 
         send("status", { stage: "complete" });
         send("completed", {
@@ -1588,6 +1590,7 @@ export async function streamAnnotationAnswer(
             where: { id: generationId },
             data: { status: "FAILED", finishedAt: new Date(), errorCode },
           });
+          await recordAiCostSafe(generationId);
         } catch {
           // Ignore secondary cleanup error
         }
