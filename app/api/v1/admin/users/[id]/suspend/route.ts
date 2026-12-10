@@ -1,10 +1,11 @@
 import { route } from "@/server/http/route";
-import { suspendUserSchema } from "@/lib/schemas/admin";
+import { adminSuspendDto, suspendUserSchema } from "@/lib/schemas/admin";
 import { suspendUser } from "@/server/services/account-moderation";
 
-/** Step 8.6 (admins only): suspend an account — sign-in refused, sessions revoked, optionally credits frozen. */
+/** Step 8.6: suspend an account — sign-in refused, sessions revoked, optionally credits frozen. */
 export const POST = route({
-  disableCookieCache: true,
+  admin: "users.moderate",
   body: suspendUserSchema,
-  handler: ({ actor, body, params }) => suspendUser(actor, params.id as string, body),
+  response: adminSuspendDto,
+  handler: ({ admin, body, params }) => suspendUser(admin, params.id as string, body),
 });

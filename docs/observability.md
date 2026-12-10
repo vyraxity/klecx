@@ -85,8 +85,10 @@ Each alert is emailed to `ALERTS_EMAIL` (default `BILLING_EMAIL`) once, then not
 
 ## Calling the admin endpoints before the admin console exists
 
-- **Becoming an admin** (once per environment): in the database, set `users.role` to `ADMIN` for your own account, e.g. with `npx prisma studio` (pointing at that environment's `DATABASE_URL`) → `User` → your row → `role` = `ADMIN` → Save. Sign out and back in.
-- Signed in on the site, open the browser's developer tools → **Console** and run, for example:
-  - `await (await fetch("/api/v1/admin/metrics?from=2026-11-01&to=2026-11-08")).json()`
-  - `await (await fetch("/api/v1/admin/alerts/run", { method: "POST" })).json()`
-  - `await (await fetch("/api/v1/admin/monitoring/test-error", { method: "POST" })).json()`
+Since Backoffice Step 2.1, `/api/v1/admin/*` accepts only a token signed with the backoffice's key (`docs/admin-api.md`). On preview and production, call them from a terminal with `scripts/admin-call.mjs` and that environment's `KLECX_API_URL`, `KLECX_AUDIENCE`, `BACKOFFICE_KEY_ID` and `BACKOFFICE_SIGNING_KEY` in your shell (never committed, never in chat), for example:
+
+- `node scripts/admin-call.mjs GET "/api/v1/admin/metrics?from=2026-11-01&to=2026-11-08"`
+- `node scripts/admin-call.mjs POST /api/v1/admin/alerts/run`
+- `node scripts/admin-call.mjs POST /api/v1/admin/monitoring/test-error`
+
+Locally (`npm run dev`), until Backoffice Step 7.2, an account with `users.role = ADMIN` (set it with `npx prisma studio`, then sign out and in) can still call them from the browser console, e.g. `await (await fetch("/api/v1/admin/alerts/run", { method: "POST" })).json()`.

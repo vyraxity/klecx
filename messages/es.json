@@ -2458,6 +2458,8 @@
       "cancel_scheduled": "Tu plan va a terminar. Mantenlo primero y luego cámbialo.",
       "nothing_to_resume": "No hay ninguna cancelación que deshacer.",
       "credits_frozen": "La generación está en pausa para esta cuenta. Contacta con soporte.",
+      "admin_permission_missing": "Tu rol de administrador no permite esta acción.",
+      "admin_token_invalid": "No se pudo verificar la solicitud de administración. Inténtalo de nuevo.",
       "admin_target": "No se puede suspender ni congelar a un administrador.",
       "last_sign_in_method": "Es tu única forma de iniciar sesión, así que no se puede quitar.",
       "no_password": "Tu cuenta todavía no tiene contraseña.",

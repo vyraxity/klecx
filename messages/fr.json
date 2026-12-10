@@ -2458,6 +2458,8 @@
       "cancel_scheduled": "Votre forfait va se terminer. Gardez-le d'abord, puis changez-le.",
       "nothing_to_resume": "Il n'y a aucune résiliation à annuler.",
       "credits_frozen": "La génération est suspendue pour ce compte. Veuillez contacter l'assistance.",
+      "admin_permission_missing": "Votre rôle d'administrateur ne permet pas cette action.",
+      "admin_token_invalid": "La requête d'administration n'a pas pu être vérifiée. Réessayez.",
       "admin_target": "Un administrateur ne peut pas être suspendu ni gelé.",
       "last_sign_in_method": "C'est votre seul moyen de connexion : il ne peut pas être retiré.",
       "no_password": "Votre compte n'a pas encore de mot de passe.",

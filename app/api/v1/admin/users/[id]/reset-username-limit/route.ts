@@ -1,12 +1,10 @@
 import { route } from "@/server/http/route";
+import { adminSuccessDto } from "@/lib/schemas/admin";
 import { resetUsernameLimit } from "@/server/services/username";
 
+/** Step 7.1: let a person change their username again (resets the change counter). */
 export const POST = route({
-  auth: "required",
-  handler: async (c) => {
-    const params = await (c.params as Promise<{ id: string }> | { id: string });
-    const id = "then" in params ? (await params).id : params.id;
-    const result = await resetUsernameLimit(c.actor, id);
-    return result;
-  },
+  admin: "users.profile",
+  response: adminSuccessDto,
+  handler: ({ admin, params }) => resetUsernameLimit(admin, params.id as string),
 });

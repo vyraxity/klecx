@@ -9,6 +9,7 @@ import { sendEmail } from "@/server/email/send";
 import { refreshUserSessionCache } from "@/server/auth/refresh-user-sessions";
 import { manualEntryKey } from "@/lib/auth/two-factor";
 import type { Actor } from "@/server/auth/session";
+import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 import type { TwoFactorChangedData } from "@/server/email/templates/types";
 
 /**
@@ -84,8 +85,8 @@ function mapAuthError(err: unknown): never {
   throw err;
 }
 
-async function record(userId: string, action: string, kind: TwoFactorChangedData["kind"], actorId = userId) {
-  await db.auditLog.create({ data: { userId: actorId, action, ...(actorId !== userId ? { targetId: userId } : {}) } });
+async function record(userId: string, action: string, kind: TwoFactorChangedData["kind"]) {
+  await db.auditLog.create({ data: { userId, action } });
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (user) {
     await sendEmail("two-factor-changed", user.email, { kind, time: new Date().toUTCString() }).catch(
@@ -183,13 +184,16 @@ export async function disableTwoFactor(actor: Actor, password: string): Promise<
  * after support has verified who they are (`ADMIN_CONSOLE.md`). Their
  * sessions stay; the email tells them two-factor was removed.
  */
-export async function adminResetTwoFactor(actor: Actor, userId: string): Promise<{ ok: true; wasEnabled: boolean }> {
-  if (actor.role !== "ADMIN") throw Errors.forbidden("Admin role required");
-  const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, twoFactorEnabled: true } });
+export async function adminResetTwoFactor(caller: AdminCaller, userId: string): Promise<{ ok: true; wasEnabled: boolean }> {
+  const admin = requireAdminPermission(caller, "users.security");
+  const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, twoFactorEnabled: true } });
   if (!user) throw Errors.notFound("User");
   const hadRow = await db.twoFactor.count({ where: { userId } });
   if (!user.twoFactorEnabled && hadRow === 0) return { ok: true, wasEnabled: false };
   await clearTwoFactor(userId);
-  await record(userId, "ADMIN_RESET_TWO_FACTOR", "resetBySupport", actor.userId);
+  await db.auditLog.create({ data: adminAuditData(admin, "ADMIN_RESET_TWO_FACTOR", userId) });
+  await sendEmail("two-factor-changed", user.email, { kind: "resetBySupport", time: new Date().toUTCString() }).catch(
+    () => undefined
+  );
   return { ok: true, wasEnabled: user.twoFactorEnabled };
 }

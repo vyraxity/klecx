@@ -1,11 +1,13 @@
 import { route } from "@/server/http/route";
+import { adminResetTwoFactorDto } from "@/lib/schemas/admin";
 import { adminResetTwoFactor } from "@/server/services/two-factor";
 
 /**
- * Admins only: remove two-factor from an account whose owner lost their
- * authenticator app and backup codes, once support has verified who they are.
+ * Remove two-factor from an account whose owner lost their authenticator app
+ * and backup codes, once support has verified who they are.
  */
 export const POST = route({
-  disableCookieCache: true,
-  handler: ({ actor, params }) => adminResetTwoFactor(actor, params.id as string),
+  admin: "users.security",
+  response: adminResetTwoFactorDto,
+  handler: ({ admin, params }) => adminResetTwoFactor(admin, params.id as string),
 });

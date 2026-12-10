@@ -364,6 +364,15 @@ Billing stays hidden until `BILLING_ENABLED=true`. Test mode first: the live sto
 
 The scheduler is the GitHub Actions workflow `.github/workflows/cron.yml`. It needs these repository settings: variables `CRON_BASE_URL` and optionally `CRON_PREVIEW_BASE_URL`; secrets `CRON_SECRET`, `CRON_PREVIEW_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET` (while deployment protection is on), and `SYNTHETIC_EMAIL` / `SYNTHETIC_PASSWORD` (a test account for the hourly sign-in check). Details: [`docs/background-jobs.md`](docs/background-jobs.md).
 
+### Backoffice admin API
+
+| Variable | What it does | If unset |
+| --- | --- | --- |
+| `BACKOFFICE_PUBLIC_KEYS` | The Klecx Backoffice's **public** Ed25519 key(s), a JSON array of JWKs, each with its `kid`: the `BACKOFFICE_PUBLIC_KEYS=…` line of `node scripts/generate-signing-key.mjs <local\|preview\|production>`. Two keys during a rotation. A private key (`d`) stops the app from starting. | Every `/api/v1/admin/*` call answers 401; the app runs normally. |
+| `BACKOFFICE_AUDIENCE` | This deployment's name in the tokens: `klecx-local`, `klecx-preview` or `klecx-production`, so a preview token is refused by production. | As above. |
+
+Details, key rotation and how to add an admin route: [`docs/admin-api.md`](docs/admin-api.md).
+
 ### Monitoring
 
 | Variable | What it does | If unset |

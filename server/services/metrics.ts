@@ -13,7 +13,7 @@ import {
 } from "@/server/monitoring/costs";
 import { countSearchRequests, startOfUtcMonth } from "@/server/monitoring/search-usage";
 import { CREDIT_USD } from "@/lib/ai/model-catalog";
-import type { Actor } from "@/server/auth/session";
+import { requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 
 /**
  * Step 10.2 — business metrics for the admin console (`GET /api/v1/admin/metrics`).
@@ -55,12 +55,8 @@ function daysBetween(from: Date, to: Date): string[] {
   return out;
 }
 
-export function requireAdmin(actor: Actor) {
-  if (actor.role !== "ADMIN") throw Errors.forbidden("Admin role required");
-}
-
-export async function getBusinessMetrics(actor: Actor, range: { from: Date; to: Date }) {
-  requireAdmin(actor);
+export async function getBusinessMetrics(caller: AdminCaller, range: { from: Date; to: Date }) {
+  requireAdminPermission(caller, "metrics.read");
   const { from, to } = range;
   if (!(from < to)) throw Errors.badRequest("`from` must be before `to`", "invalid_range");
   if (to.getTime() - from.getTime() > MAX_METRICS_DAYS * 86_400_000) {
