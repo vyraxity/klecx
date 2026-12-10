@@ -15,7 +15,12 @@
 import { createHash, createPrivateKey, randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 
-const [method = "", path = "", body = ""] = process.argv.slice(2);
+const [rawMethod = "", rawPath = "", body = ""] = process.argv.slice(2);
+const method = rawMethod.toUpperCase();
+// Git Bash on Windows rewrites an argument starting with "/" into a Windows path
+// ("C:/Program Files/Git/api/v1/..."): keep what starts at /api/v1/admin/.
+const at = rawPath.replace(/\\/g, "/").indexOf("/api/v1/admin/");
+const path = at >= 0 ? rawPath.replace(/\\/g, "/").slice(at) : rawPath;
 const { KLECX_API_URL, KLECX_AUDIENCE, BACKOFFICE_KEY_ID, BACKOFFICE_SIGNING_KEY } = process.env;
 if (!/^(GET|POST|PUT|PATCH|DELETE)$/.test(method) || !path.startsWith("/api/v1/admin/")) {
   console.error("Usage: node scripts/admin-call.mjs <GET|POST|PUT|PATCH|DELETE> /api/v1/admin/... ['<json body>']");
