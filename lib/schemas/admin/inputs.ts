@@ -56,3 +56,17 @@ export const adminCostBreakdownQuerySchema = adminDateRangeQuerySchema.extend({
 export const adminCostTopAccountsQuerySchema = adminDateRangeQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
+
+/**
+ * Backoffice Step 4.1: `GET /api/v1/admin/users/search?q=`. An empty `q`
+ * answers no results (not an error), so the refusal tests see the token checks.
+ */
+export const adminUserSearchQuerySchema = z.object({
+  q: z.string().trim().max(320).optional(),
+});
+
+/** Backoffice Step 4.1: `GET /api/v1/admin/users/:id/audit?cursor&limit`. */
+export const adminUserAuditQuerySchema = z.object({
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
