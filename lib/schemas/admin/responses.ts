@@ -408,3 +408,154 @@ export const adminUsageSnapshotDto = z.object({
   latest: usageSnapshotDayDto.nullable(),
   days: z.array(usageSnapshotDayDto),
 });
+
+// ── Backoffice Step 4.1: find a person and the account page ─────────────────
+
+/** Plan keys as stored (`FREE` | `LITE` | `STANDARD` | `PRO`). */
+const planKey = z.string();
+
+/**
+ * One `audit_logs` row about a person: what happened, when, by whom. No
+ * metadata beyond ids (keys ending in `Id`) and, for admin actions, the
+ * admin's reason.
+ */
+export const adminAuditEntryDto = z.object({
+  id: z.string(),
+  createdAt: iso,
+  action: z.string(),
+  actorType: z.enum(["USER", "ADMIN", "SYSTEM"]),
+  /** The Klecx account that acted (USER rows); null for admins and the system. */
+  actorUserId: z.string().nullable(),
+  adminId: z.string().nullable(),
+  adminEmail: z.string().nullable(),
+  targetId: z.string().nullable(),
+  /** The admin's reason (ADMIN rows only). */
+  reason: z.string().nullable(),
+  ids: z.record(z.string(), z.string()),
+});
+
+export const adminUserAuditPageDto = z.object({
+  items: z.array(adminAuditEntryDto),
+  nextCursor: z.string().nullable(),
+});
+
+export const adminUserStatusDto = z.object({
+  deleted: z.boolean(),
+  suspended: z.boolean(),
+  creditsFrozen: z.boolean(),
+  disputed: z.boolean(),
+});
+
+export const adminUserSearchResultDto = z.object({
+  id: z.string(),
+  /** Full with `users.pii`, else masked (`j•••@g•••.com`). */
+  email: z.string(),
+  emailMasked: z.boolean(),
+  /** Only with `users.pii`. */
+  username: z.string().nullable(),
+  plan: planKey,
+  status: adminUserStatusDto,
+  createdAt: iso,
+  matchedBy: z.enum(["id", "email", "username", "customer_id", "subscription_id", "email_prefix"]),
+});
+
+export const adminUserSearchDto = z.object({
+  items: z.array(adminUserSearchResultDto),
+  /** True when more than the 20 shown matched (a prefix search). */
+  truncated: z.boolean(),
+});
+
+export const adminUserDetailDto = z.object({
+  id: z.string(),
+  createdAt: iso,
+  /** Whether the token held `users.pii` (name, email, username, sign-in methods). */
+  pii: z.boolean(),
+  profile: z.object({
+    name: z.string().nullable(),
+    email: z.string(),
+    emailMasked: z.boolean(),
+    username: z.string().nullable(),
+  }),
+  account: z.object({
+    emailVerified: z.boolean(),
+    role: z.string(),
+    /** Start of the newest session still stored (sign-outs delete theirs). */
+    lastSignInAt: iso.nullable(),
+    activeSessions: z.number(),
+  }),
+  state: z.object({
+    deletedAt: iso.nullable(),
+    deletion: z
+      .object({ requestedAt: iso, purgeAfter: iso, purgedAt: iso.nullable() })
+      .nullable(),
+    suspendedAt: iso.nullable(),
+    suspendedReason: z.string().nullable(),
+    creditsFrozenAt: iso.nullable(),
+    creditsFrozenReason: z.string().nullable(),
+    twoFactorEnabled: z.boolean(),
+    /** Set while repeated wrong codes lock two-factor sign-in. */
+    twoFactorLockedUntil: iso.nullable(),
+  }),
+  /** Provider ids (`credential`, `google`, `github`); null without `users.pii`. */
+  signInMethods: z.array(z.string()).nullable(),
+  subscription: z
+    .object({
+      plan: planKey,
+      interval: z.string(),
+      status: z.string(),
+      currentPeriodStart: iso.nullable(),
+      currentPeriodEnd: iso.nullable(),
+      cancelAtPeriodEnd: z.boolean(),
+      providerCustomerId: z.string().nullable(),
+      providerSubscriptionId: z.string().nullable(),
+      lastEventAt: iso.nullable(),
+    })
+    .nullable(),
+  effectivePlan: planKey,
+  generationBlocked: z.boolean(),
+  credits: z
+    .object({
+      planBalance: z.number(),
+      topupBalance: z.number(),
+      total: z.number(),
+      allowancePlan: planKey,
+      allowanceKey: z.string().nullable(),
+    })
+    .nullable(),
+  counts: z.object({
+    ownedWorkspaces: z.number(),
+    ownedProjects: z.number(),
+    workspaceMemberships: z.number(),
+    projectMemberships: z.number(),
+    collaborators: z.number(),
+    collaboratorLimit: z.number(),
+    supportTickets: z.number(),
+    dataExports: z.number(),
+  }),
+  collaboratorGrace: z
+    .object({ limit: z.number(), graceEndsAt: iso, enforcedAt: iso.nullable(), active: z.boolean() })
+    .nullable(),
+  recentAudit: z.array(adminAuditEntryDto),
+});
+
+/**
+ * Sign-in IPs (`users.ip.request` + an approved reveal for this person, guide
+ * A3). `ipAddress` and `userAgent` are allowed by the privacy test for this
+ * route only.
+ */
+export const adminSignInIpsDto = z.object({
+  approvalId: z.string(),
+  items: z.array(
+    z.object({
+      ipAddress: z.string().nullable(),
+      userAgent: z.string().nullable(),
+      deviceLabel: z.string().nullable(),
+      country: z.string().nullable(),
+      client: z.string().nullable(),
+      createdAt: iso,
+      lastActiveAt: iso,
+      expiresAt: iso,
+      active: z.boolean(),
+    })
+  ),
+});

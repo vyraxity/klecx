@@ -222,6 +222,9 @@ const ROWS: Row[] = [
   { route: "admin/costs/unit-economics", method: "GET", expect: [403] },
   { route: "admin/costs/top-accounts", method: "GET", expect: [403] },
   { route: "admin/users/[id]/costs", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/audit", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/sign-in-ips", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/usage/snapshot", method: "GET", expect: [403] },
 
   // Endpoints that take A's ids in the body or query instead of the path.

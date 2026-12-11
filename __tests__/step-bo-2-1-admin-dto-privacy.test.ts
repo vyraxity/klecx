@@ -62,7 +62,12 @@ const FORBIDDEN = [
  * reason. Billing event payloads (`billing.read`) and support ticket messages
  * (`support.read`) will be listed here by the steps that add those routes.
  */
-const ALLOWED: Record<string, string[]> = {};
+const ALLOWED: Record<string, string[]> = {
+  // Backoffice Step 4.1: the IP reveal shows sessions' IP address and browser,
+  // only with `users.ip.request` and a token carrying an approved reveal of
+  // that person (guide A3), and is audited `ADMIN_VIEWED_IPS`.
+  "GET /api/v1/admin/users/:id/sign-in-ips": ["items.[].ipAddress", "items.[].userAgent"],
+};
 
 /** Routes that answer no data. */
 const NO_RESPONSE = new Set(["POST /api/v1/admin/monitoring/test-error"]);
@@ -139,6 +144,13 @@ beforeAll(async () => {
   await db.user.create({ data: { id: userId, email: `${userId}@example.com`, name: "Privacy", emailVerified: true } });
   await db.creditAccount.create({ data: { id: accountId, userId, allowancePlan: "LITE" } });
   await db.workspace.create({ data: { id: `${userId}_ws`, ownerId: userId, title: "Secret workspace title" } });
+  // Step 4.1: a session (IP reveal) and an audit row whose metadata holds content.
+  await db.session.create({
+    data: { id: `${userId}_s`, userId, token: `${userId}_tok`, expiresAt: new Date(Date.now() + 86_400_000), ipAddress: "203.0.113.9", userAgent: "Mozilla/5.0" },
+  });
+  await db.auditLog.create({
+    data: { userId, action: "workspace.renamed", targetId: `${userId}_ws`, metadata: { workspaceId: `${userId}_ws`, title: "Secret workspace title" } },
+  });
   await db.costDailyAccount.upsert({
     where: { day_billedAccountId: { day: todayUtc, billedAccountId: accountId } },
     create: {
@@ -216,6 +228,7 @@ afterAll(async () => {
   await db.costDailyAccount.deleteMany({ where: { billedAccountId: accountId } });
   await db.featureFlag.deleteMany({ where: { key: "voiceInput", updatedByAdminId: "adm_privacy" } });
   await db.auditLog.deleteMany({ where: { adminId: "adm_privacy", targetId: "voiceInput" } });
+  await db.auditLog.deleteMany({ where: { targetId: userId } });
   await db.monitoringAlert.deleteMany({ where: { key: `privacy_${sfx}` } });
   await db.workspace.deleteMany({ where: { ownerId: userId } });
   await db.creditAccount.deleteMany({ where: { id: accountId } });
@@ -246,8 +259,17 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
   test.each(ADMIN_ROUTES.filter((r) => r.method === "GET").map((r) => [`${r.method} ${r.path}`, r] as const))(
     "%s answers without forbidden keys",
     async (label, r) => {
-      const urlPath = r.path.replace(":id", userId).replace(":key", "ai");
-      const token = await signTestAdminToken({ key, audience: AUDIENCE, method: "GET", path: urlPath, perms: [...ADMIN_PERMISSIONS] });
+      let urlPath = r.path.replace(":id", userId).replace(":key", "ai");
+      if (r.path.endsWith("/users/search")) urlPath += `?q=${userId}`;
+      const token = await signTestAdminToken({
+        key,
+        audience: AUDIENCE,
+        method: "GET",
+        path: urlPath,
+        perms: [...ADMIN_PERMISSIONS],
+        // The IP reveal needs an approved reveal of this person (Step 4.1).
+        ...(r.path.endsWith("/sign-in-ips") ? { ipSubject: userId, approvalId: "apr_privacy" } : {}),
+      });
       const res = await loadHandler(r.path, "GET")(
         new NextRequest(`http://localhost:3000${urlPath}`, { headers: { authorization: `Backoffice ${token}` } }),
         { params: Promise.resolve(paramsFor(r.path, urlPath)) }

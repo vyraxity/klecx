@@ -16,6 +16,12 @@ export type AdminRouteEntry = {
 
 export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/meta", permission: null },
+  // Backoffice Step 4.1. `users/search` before `users/:id`: a matcher that takes
+  // the first pattern that fits must not read "search" as an id.
+  { method: "GET", path: "/api/v1/admin/users/search", permission: "users.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id", permission: "users.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/audit", permission: "users.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/sign-in-ips", permission: "users.ip.request" },
   { method: "POST", path: "/api/v1/admin/users/:id/suspend", permission: "users.moderate" },
   { method: "POST", path: "/api/v1/admin/users/:id/unsuspend", permission: "users.moderate" },
   { method: "POST", path: "/api/v1/admin/users/:id/freeze-credits", permission: "users.moderate" },

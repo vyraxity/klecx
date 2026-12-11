@@ -25,6 +25,7 @@ The JWT (EdDSA / Ed25519, header `kid`) holds:
 | `bh` | base64url SHA-256 of the body exactly as sent; **required for every method but GET/HEAD** (the hash of `""` when there is no body) |
 | `rid` | the backoffice request id: logged by both apps and stored in the audit row |
 | `reason` | optional, the admin's reason, stored in the audit row |
+| `ipSubject`, `approvalId` | optional (Backoffice Step 4.1): an approved, unexpired IP reveal of the Klecx user `ipSubject`, approved in the backoffice as `approvalId`. Added by the backoffice only while that approval is valid (1 hour); only `GET /api/v1/admin/users/:id/sign-in-ips` reads them, and only for `:id` = `ipSubject` |
 
 `server/http/admin-token.ts` verifies all of it; `server/testing/admin-token.ts` signs test tokens the same way the backoffice does.
 
@@ -52,6 +53,10 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | Method and path | Permission | Service |
 | --- | --- | --- |
 | `GET /api/v1/admin/meta` | any valid token | environment (`BACKOFFICE_AUDIENCE`), version (`VERCEL_GIT_COMMIT_SHA`), permissions, routes |
+| `GET /api/v1/admin/users/search?q=` | `users.read` | `searchUsers()` (exact id, email, username with or without `@`, Creem customer or subscription id; email prefix ≥ 3 characters only with `users.pii`; ≤ 20; email masked `j•••@g•••.com` and username null without `users.pii`; `matchedBy`) |
+| `GET /api/v1/admin/users/:id` | `users.read` | `getAdminUser()` (account, state, sign-in methods with `users.pii`, subscription summary, effective plan, credits, counts, collaborator grace, last 10 audit rows) |
+| `GET /api/v1/admin/users/:id/audit?cursor&limit` | `users.read` | `listUserAudit()` (rows the person wrote or that target them, newest first, 50 a page; metadata reduced to `…Id` values and, on admin rows, the reason) |
+| `GET /api/v1/admin/users/:id/sign-in-ips` | `users.ip.request` + `ipSubject` = `:id` | `listSignInIps()` (sessions' IP, browser, created, last active, 50 newest; 403 `ip_reveal_not_approved` without the reveal; audited `ADMIN_VIEWED_IPS` with the approval id; never on the dev cookie path) |
 | `POST /api/v1/admin/users/:id/suspend` `{ reason, freezeCredits? }` | `users.moderate` | `suspendUser()` |
 | `POST /api/v1/admin/users/:id/unsuspend` | `users.moderate` | `unsuspendUser()` |
 | `POST /api/v1/admin/users/:id/freeze-credits` `{ reason }` | `users.moderate` | `freezeCredits()` |

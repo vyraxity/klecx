@@ -2500,7 +2500,9 @@
       "restore_expired": "Il a été supprimé il y a plus de 30 jours et ne peut pas être restauré.",
       "ai_paused": "Les fonctions d'IA sont en pause pour un moment. Veuillez réessayer plus tard.",
       "feature_paused": "Cette fonction est en pause pour un moment. Veuillez réessayer plus tard.",
-      "SIGNUPS_PAUSED": "Les nouvelles inscriptions sont en pause pour le moment. Veuillez réessayer plus tard."
+      "SIGNUPS_PAUSED": "Les nouvelles inscriptions sont en pause pour le moment. Veuillez réessayer plus tard.",
+      "invalid_cursor": "Cette page de résultats n'est plus disponible. Recommencez depuis la première page.",
+      "ip_reveal_not_approved": "Voir les adresses IP de connexion nécessite une demande approuvée pour cette personne."
     }
   },
   "Gates": {
