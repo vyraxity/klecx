@@ -21,6 +21,7 @@ export const JOB_SCHEDULES = {
   "orphan-attachments": "hourly",
   "expire-ownership-transfers": "hourly",
   "run-alerts": "hourly",
+  "rollup-costs": "hourly",
   "expire-invites-shares": "daily",
   "purge-deleted": "daily",
   "delete-accounts": "daily",

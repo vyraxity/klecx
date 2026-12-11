@@ -65,6 +65,22 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `POST /api/v1/admin/alerts/run` | `alerts.manage` | `runAlertChecks()` |
 | `GET /api/v1/admin/metrics?from&to` | `metrics.read` | `getBusinessMetrics()` |
 | `POST /api/v1/admin/monitoring/test-error` | `alerts.manage` | throws on purpose (Sentry drill) |
+| `GET /api/v1/admin/costs/summary?from&to` | `costs.read` | `getAdminCostSummary()` (totals vs previous period, revenue/refunds/breakage, search free tier) |
+| `GET /api/v1/admin/costs/timeseries?from&to&groupBy` | `costs.read` | `getAdminCostTimeseries()` (`groupBy`: `none` \| `kind` \| `model` \| `plan`) |
+| `GET /api/v1/admin/costs/breakdown?from&to&by` | `costs.read` | `getAdminCostBreakdown()` (`by`: `kind` \| `model` \| `plan`; per-call, per-1k output tokens, margin %) |
+| `GET /api/v1/admin/costs/unit-economics?from&to` | `costs.read` | `getAdminCostUnitEconomics()` (per plan and interval: paying accounts, revenue/account, mean/median/p95 cost, margin/account, accounts over payment count) |
+| `GET /api/v1/admin/costs/top-accounts?from&to&limit` | `costs.accounts` | `getAdminTopAccounts()` (by provider cost; `email` populated only when token also holds `users.pii`) |
+| `GET /api/v1/admin/users/:id/costs?from&to` | `costs.accounts` | `getAdminUserCosts()` (daily, by kind and model, paid by user vs spent in other people's workspaces; no workspace ids) |
+| `GET /api/v1/admin/usage/snapshot?from&to` | `costs.read` | `getAdminUsageSnapshot()` (daily storage bytes per kind, read-aloud cache totals, emails sent, active & paying accounts) |
+
+## Cost rollups and Creem revenue payload (Backoffice Step 3.2)
+
+All `/api/v1/admin/costs/*`, `/api/v1/admin/users/:id/costs`, and `/api/v1/admin/usage/snapshot` routes read **only** the pre-aggregated daily tables (`cost_daily`, `cost_daily_accounts`, `cost_daily_user_breakdown`, `revenue_daily`, `usage_snapshot_daily`) with inclusive UTC calendar day ranges (`from`/`to` as `YYYY-MM-DD`, default last 30 days, at most 366 days). Money values are integer **micro-USD** (`1 USD = 1,000,000`), summed as `BIGINT`. The hourly `rollup-costs` job recomputes yesterday and today idempotently (supports `?backfill=1` or `?from=YYYY-MM-DD&to=YYYY-MM-DD` on `/api/cron/rollup-costs`).
+
+**Creem webhook findings** (verified against `docs.creem.io/code/webhooks.md` and `docs.creem.io/api-reference/endpoint/get-transaction.md` on 2026-12-11):
+
+- **Payment fee field:** **None.** Creem's `subscription.paid` (`last_transaction`), `refund.created`, `dispute.created`, and `GET /v1/transactions` (`TransactionEntity`) do not include a processing-fee field. `revenue_daily.fee_micro_usd` (and `providerFeeMicroUsd` in `/costs/summary`) is therefore `null` unless Creem later adds `fee_amount`/`fee`; the backoffice computes payment fees from its configured Creem rate (`3.9 % + $0.40` per payment, Step 3.4).
+- **Does `amount_paid` include tax?** **Yes.** On `subscription.paid`, `last_transaction.amount` is the pre-tax price before discount, `last_transaction.tax_amount` is the VAT/sales tax collected by Creem as Merchant of Record, and `last_transaction.amount_paid` is the total charged to the buyer (for example `amount: 1000`, `tax_amount: 210`, `amount_paid: 1210`). `revenue_daily.gross_revenue_micro_usd` strips tax (`max(0, amount_paid - tax_amount)`), and `refunds_micro_usd` / `disputes_micro_usd` strip tax proportionally when `transaction.tax_amount` is present; tax collected is stored separately in `tax_micro_usd` / `refund_tax_micro_usd`. Duplicate manual webhook resends are deduplicated by Creem transaction / refund / dispute id.
 
 ## Privacy
 

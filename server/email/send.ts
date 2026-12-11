@@ -232,12 +232,42 @@ export function maskEmail(email: string): string {
 
 export interface SendEmailOptions {
   locale?: string;
+  /**
+   * Internal flag set by `server/services/notify.ts`: notification emails are
+   * already counted via `notifications.email_status = 'SENT'`, so only direct
+   * (auth/transactional) emails increment `email_send_daily`.
+   */
+  fromNotification?: boolean;
 }
 
 export interface SendEmailResult {
   success: boolean;
   id?: string;
   error?: string;
+}
+
+/**
+ * Backoffice Step 3.2: best-effort atomic daily counter for direct
+ * (non-notification) emails sent through this module (auth emails, welcome,
+ * support, billing/monitoring alerts, etc.). Never throws.
+ */
+export async function recordDirectEmailSent(
+  template: string,
+  at: Date = new Date()
+): Promise<void> {
+  try {
+    const { db } = await import("@/server/db/client");
+    const day = new Date(
+      Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate())
+    );
+    await db.$executeRaw`
+      INSERT INTO email_send_daily (day, template, count)
+      VALUES (${day}::date, ${template}, 1)
+      ON CONFLICT (day, template) DO UPDATE SET count = email_send_daily.count + 1
+    `;
+  } catch {
+    // Best-effort counter for daily usage snapshots: never break email delivery.
+  }
 }
 
 export function getResendClient(): Resend {
@@ -321,6 +351,10 @@ export async function sendEmail<T extends EmailTemplateName>(
       }
 
       return { success: false, error: error.message };
+    }
+
+    if (!opts?.fromNotification) {
+      await recordDirectEmailSent(template);
     }
 
     if (env.NODE_ENV === "production") {

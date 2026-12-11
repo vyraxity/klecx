@@ -1318,3 +1318,149 @@ model AiCostRecord {
   @@index([actorId, createdAt])
   @@map("ai_cost_records")
 }
+
+/// Backoffice Step 3.2: daily AI cost rollup grouped by kind, model and payer
+/// plan. Recomputed idempotently from `ai_cost_records` by `rollup-costs`.
+/// All sums use BIGINT so micro-USD and token totals never overflow 32-bit INT.
+model CostDaily {
+  id                    String   @id @default(uuid(7))
+  day                   DateTime @db.Date
+  kind                  GenKind
+  modelKey              String   @map("model_key")
+  payerPlan             PlanKey  @map("payer_plan")
+  calls                 Int      @default(0)
+  failedCalls           Int      @default(0) @map("failed_calls")
+  inputTokens           BigInt   @default(0) @map("input_tokens")
+  outputTokens          BigInt   @default(0) @map("output_tokens")
+  thoughtTokens         BigInt   @default(0) @map("thought_tokens")
+  audioInputTokens      BigInt   @default(0) @map("audio_input_tokens")
+  searches              Int      @default(0)
+  searchQueries         Int      @default(0) @map("search_queries")
+  audioSeconds          Float    @default(0) @map("audio_seconds")
+  images                Int      @default(0)
+  providerCostMicroUsd  BigInt   @default(0) @map("provider_cost_micro_usd")
+  creditsCharged        BigInt   @default(0) @map("credits_charged")
+  listValueMicroUsd     BigInt   @default(0) @map("list_value_micro_usd")
+  realizedValueMicroUsd BigInt   @default(0) @map("realized_value_micro_usd")
+  distinctPayers        Int      @default(0) @map("distinct_payers")
+
+  @@unique([day, kind, modelKey, payerPlan])
+  @@index([day])
+  @@map("cost_daily")
+}
+
+/// Backoffice Step 3.2: daily AI cost rollup per billed credit account (for
+/// top accounts and per-plan unit-economics distributions). No foreign keys so
+/// rows outlive erased accounts.
+model CostDailyAccount {
+  id                    String   @id @default(uuid(7))
+  day                   DateTime @db.Date
+  billedAccountId       String   @map("billed_account_id")
+  /// Resolved from `credit_accounts.user_id` at rollup time (nullable if gone).
+  userId                String?  @map("user_id")
+  payerPlan             PlanKey  @default(FREE) @map("payer_plan")
+  /// "month" | "year" for paid plans; null for FREE.
+  payerInterval         String?  @map("payer_interval")
+  calls                 Int      @default(0)
+  providerCostMicroUsd  BigInt   @default(0) @map("provider_cost_micro_usd")
+  creditsCharged        BigInt   @default(0) @map("credits_charged")
+  listValueMicroUsd     BigInt   @default(0) @map("list_value_micro_usd")
+  realizedValueMicroUsd BigInt   @default(0) @map("realized_value_micro_usd")
+
+  @@unique([day, billedAccountId])
+  @@index([day, providerCostMicroUsd(sort: Desc)])
+  @@index([billedAccountId, day])
+  @@index([day, payerPlan, payerInterval])
+  @@map("cost_daily_accounts")
+}
+
+/// Backoffice Step 3.2: daily per-user AI cost rollup split by kind, model and
+/// scope (`PAID_BY_USER` vs `OTHER_WORKSPACE`), so `GET /api/v1/admin/users/:id/costs`
+/// reads only daily tables and never exposes workspace ids or per-call rows.
+model CostDailyUserBreakdown {
+  id                    String   @id @default(uuid(7))
+  day                   DateTime @db.Date
+  userId                String   @map("user_id")
+  /// "PAID_BY_USER" (billed to this user's credit account) | "OTHER_WORKSPACE" (actor is this user, billed to another owner).
+  scope                 String
+  kind                  GenKind
+  modelKey              String   @map("model_key")
+  calls                 Int      @default(0)
+  failedCalls           Int      @default(0) @map("failed_calls")
+  providerCostMicroUsd  BigInt   @default(0) @map("provider_cost_micro_usd")
+  creditsCharged        BigInt   @default(0) @map("credits_charged")
+  listValueMicroUsd     BigInt   @default(0) @map("list_value_micro_usd")
+  realizedValueMicroUsd BigInt   @default(0) @map("realized_value_micro_usd")
+
+  @@unique([day, userId, scope, kind, modelKey])
+  @@index([userId, day])
+  @@index([day])
+  @@map("cost_daily_user_breakdown")
+}
+
+/// Backoffice Step 3.2: daily billing revenue rollup recomputed from
+/// `billing_events`. Creem's `amount_paid` includes sales tax (`tax_amount`),
+/// so `gross_revenue_micro_usd` and `refunds_micro_usd` store ex-tax amounts;
+/// `fee_micro_usd` stays null while Creem's payload carries no fee field.
+model RevenueDaily {
+  id                   String   @id @default(uuid(7))
+  day                  DateTime @db.Date
+  /// "LITE" | "STANDARD" | "PRO" | "FREE" | "UNKNOWN"
+  plan                 String
+  /// "month" | "year" | "" when unknown
+  interval             String   @default("")
+  grossRevenueMicroUsd BigInt   @default(0) @map("gross_revenue_micro_usd")
+  taxMicroUsd          BigInt   @default(0) @map("tax_micro_usd")
+  refundsMicroUsd      BigInt   @default(0) @map("refunds_micro_usd")
+  refundTaxMicroUsd    BigInt   @default(0) @map("refund_tax_micro_usd")
+  disputesMicroUsd     BigInt   @default(0) @map("disputes_micro_usd")
+  feeMicroUsd          BigInt?  @map("fee_micro_usd")
+  paymentCount         Int      @default(0) @map("payment_count")
+  refundCount          Int      @default(0) @map("refund_count")
+  disputeCount         Int      @default(0) @map("dispute_count")
+
+  @@unique([day, plan, interval])
+  @@index([day])
+  @@map("revenue_daily")
+}
+
+/// Backoffice Step 3.2: daily non-AI usage snapshot (stored bytes per kind,
+/// read-aloud cache totals, emails sent, active accounts, paying accounts per
+/// plan and interval). Written by `rollup-costs`.
+model UsageSnapshotDaily {
+  day                    DateTime @id @db.Date
+  attachmentBytes        BigInt   @default(0) @map("attachment_bytes")
+  attachmentCount        Int      @default(0) @map("attachment_count")
+  speechCacheBytes       BigInt   @default(0) @map("speech_cache_bytes")
+  speechCacheEntries     Int      @default(0) @map("speech_cache_entries")
+  speechCacheSeconds     Float    @default(0) @map("speech_cache_seconds")
+  exportBytes            BigInt   @default(0) @map("export_bytes")
+  supportScreenshotBytes BigInt   @default(0) @map("support_screenshot_bytes")
+  emailsSent             Int      @default(0) @map("emails_sent")
+  emailsNotification     Int      @default(0) @map("emails_notification")
+  emailsAuth             Int      @default(0) @map("emails_auth")
+  activeAccounts         Int      @default(0) @map("active_accounts")
+  payingLiteMonth        Int      @default(0) @map("paying_lite_month")
+  payingLiteYear         Int      @default(0) @map("paying_lite_year")
+  payingStandardMonth    Int      @default(0) @map("paying_standard_month")
+  payingStandardYear     Int      @default(0) @map("paying_standard_year")
+  payingProMonth         Int      @default(0) @map("paying_pro_month")
+  payingProYear          Int      @default(0) @map("paying_pro_year")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("usage_snapshot_daily")
+}
+
+/// Backoffice Step 3.2: daily count of direct (non-notification) emails sent
+/// through `server/email/send.ts` (auth, welcome, support, billing alerts, etc.),
+/// aggregated into `usage_snapshot_daily.emails_auth` by `rollup-costs`.
+model EmailSendDaily {
+  day      DateTime @db.Date
+  template String
+  count    Int      @default(0)
+
+  @@id([day, template])
+  @@index([day])
+  @@map("email_send_daily")
+}
+

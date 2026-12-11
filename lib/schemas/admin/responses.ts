@@ -159,3 +159,232 @@ export const adminMetaDto = z.object({
     })
   ),
 });
+
+// --- Backoffice Step 3.2: cost rollups & daily usage snapshot DTOs -----------
+
+const dayStr = z.string();
+
+const adminRangeDto = z.object({
+  from: dayStr,
+  to: dayStr,
+  days: z.number(),
+});
+
+const costMetricsDto = z.object({
+  calls: z.number(),
+  failedCalls: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  thoughtTokens: z.number(),
+  audioInputTokens: z.number(),
+  searches: z.number(),
+  searchQueries: z.number(),
+  audioSeconds: z.number(),
+  images: z.number(),
+  providerCostMicroUsd: z.number(),
+  creditsCharged: z.number(),
+  listValueMicroUsd: z.number(),
+  realizedValueMicroUsd: z.number(),
+  marginMicroUsd: z.number(),
+});
+
+const costPeriodSummaryDto = costMetricsDto.extend({
+  from: dayStr,
+  to: dayStr,
+  days: z.number(),
+  marginPct: nullableNumber,
+  listMarginMicroUsd: z.number(),
+  listMarginPct: nullableNumber,
+  /** Ex-tax gross revenue from `subscription.paid` (micro-USD). */
+  grossRevenueMicroUsd: z.number(),
+  taxMicroUsd: z.number(),
+  /** Ex-tax refunds from `refund.created` (micro-USD). */
+  refundsMicroUsd: z.number(),
+  netRevenueBeforeFeesMicroUsd: z.number(),
+  /** Provider-reported fees if present in webhook payloads; null for Creem today. */
+  providerFeeMicroUsd: nullableNumber,
+  paymentCount: z.number(),
+  refundCount: z.number(),
+  disputeCount: z.number(),
+  /** Unused paid credits ("breakage", guide A5 §4): net revenue before fees minus realized value. */
+  breakageMicroUsd: z.number(),
+});
+
+export const adminCostSummaryDto = z.object({
+  range: adminRangeDto,
+  current: costPeriodSummaryDto,
+  previous: costPeriodSummaryDto,
+  searches: z.object({
+    month: z.string(),
+    monthToDateRequests: z.number(),
+    monthToDateQueries: z.number(),
+    freeRequestsPerMonth: z.number(),
+    freeRequestsRemaining: z.number(),
+    today: dayStr,
+    todayRequests: z.number(),
+    dailyRequestCap: z.number(),
+  }),
+});
+
+export const adminCostTimeseriesDto = z.object({
+  range: adminRangeDto,
+  groupBy: z.enum(["none", "kind", "model", "plan"]),
+  days: z.array(
+    costMetricsDto.extend({
+      day: dayStr,
+      grossRevenueMicroUsd: z.number(),
+      refundsMicroUsd: z.number(),
+      groups: z.record(z.string(), costMetricsDto).optional(),
+    })
+  ),
+});
+
+export const adminCostBreakdownRowDto = costMetricsDto.extend({
+  key: z.string(),
+  avgCostPerCallMicroUsd: nullableNumber,
+  costPer1kOutputTokensMicroUsd: nullableNumber,
+  marginPct: nullableNumber,
+  listMarginPct: nullableNumber,
+  costSharePct: nullableNumber,
+});
+
+export const adminCostBreakdownDto = z.object({
+  range: adminRangeDto,
+  by: z.enum(["kind", "model", "plan"]),
+  totals: costMetricsDto.extend({
+    marginPct: nullableNumber,
+    listMarginPct: nullableNumber,
+  }),
+  rows: z.array(adminCostBreakdownRowDto),
+});
+
+export const adminUnitEconomicsRowDto = z.object({
+  plan: z.string(),
+  /** "month" | "year" | null (for FREE). */
+  interval: z.string().nullable(),
+  planPriceMonthlyMicroUsd: z.number(),
+  planCreditsPerMonth: z.number(),
+  payingAccounts: z.number(),
+  activeAccounts: z.number(),
+  grossRevenueMicroUsd: z.number(),
+  refundsMicroUsd: z.number(),
+  netRevenueBeforeFeesMicroUsd: z.number(),
+  paymentCount: z.number(),
+  revenuePerAccountMicroUsd: nullableNumber,
+  totalProviderCostMicroUsd: z.number(),
+  totalRealizedValueMicroUsd: z.number(),
+  totalCreditsCharged: z.number(),
+  providerCostMeanMicroUsd: nullableNumber,
+  providerCostMedianMicroUsd: nullableNumber,
+  providerCostP95MicroUsd: nullableNumber,
+  marginPerAccountMicroUsd: nullableNumber,
+  realizedMarginPerAccountMicroUsd: nullableNumber,
+  /** Count of accounts whose provider cost in the range exceeded their prorated plan payment. */
+  accountsOverPaymentCount: z.number(),
+});
+
+export const adminCostUnitEconomicsDto = z.object({
+  range: adminRangeDto,
+  rows: z.array(adminUnitEconomicsRowDto),
+});
+
+export const adminTopAccountRowDto = z.object({
+  billedAccountId: z.string(),
+  userId: z.string().nullable(),
+  /** Populated only when the admin token holds `users.pii`; null otherwise. */
+  email: z.string().nullable(),
+  plan: z.string(),
+  interval: z.string().nullable(),
+  calls: z.number(),
+  providerCostMicroUsd: z.number(),
+  creditsCharged: z.number(),
+  listValueMicroUsd: z.number(),
+  realizedValueMicroUsd: z.number(),
+  marginMicroUsd: z.number(),
+});
+
+export const adminTopAccountsDto = z.object({
+  range: adminRangeDto,
+  limit: z.number(),
+  hasPii: z.boolean(),
+  accounts: z.array(adminTopAccountRowDto),
+});
+
+const userCostTotalsDto = z.object({
+  calls: z.number(),
+  failedCalls: z.number(),
+  providerCostMicroUsd: z.number(),
+  creditsCharged: z.number(),
+  listValueMicroUsd: z.number(),
+  realizedValueMicroUsd: z.number(),
+  marginMicroUsd: z.number(),
+});
+
+export const adminUserCostsDto = z.object({
+  userId: z.string(),
+  billedAccountId: z.string().nullable(),
+  plan: z.string(),
+  range: adminRangeDto,
+  paidByUser: userCostTotalsDto,
+  inOtherWorkspaces: userCostTotalsDto,
+  daily: z.array(
+    z.object({
+      day: dayStr,
+      paidByUser: userCostTotalsDto,
+      inOtherWorkspaces: userCostTotalsDto,
+    })
+  ),
+  byKind: z.array(
+    z.object({
+      kind: z.string(),
+      paidByUser: userCostTotalsDto,
+      inOtherWorkspaces: userCostTotalsDto,
+    })
+  ),
+  byModel: z.array(
+    z.object({
+      modelKey: z.string(),
+      paidByUser: userCostTotalsDto,
+      inOtherWorkspaces: userCostTotalsDto,
+    })
+  ),
+});
+
+const usageSnapshotDayDto = z.object({
+  day: dayStr,
+  storage: z.object({
+    attachmentBytes: z.number(),
+    attachmentCount: z.number(),
+    speechCacheBytes: z.number(),
+    speechCacheEntries: z.number(),
+    speechCacheSeconds: z.number(),
+    exportBytes: z.number(),
+    supportScreenshotBytes: z.number(),
+    totalBytes: z.number(),
+  }),
+  emails: z.object({
+    total: z.number(),
+    notification: z.number(),
+    authAndTransactional: z.number(),
+  }),
+  accounts: z.object({
+    active: z.number(),
+    payingTotal: z.number(),
+    payingByPlan: z.object({
+      LITE: z.number(),
+      STANDARD: z.number(),
+      PRO: z.number(),
+    }),
+    payingByPlanInterval: z.object({
+      LITE: z.object({ month: z.number(), year: z.number() }),
+      STANDARD: z.object({ month: z.number(), year: z.number() }),
+      PRO: z.object({ month: z.number(), year: z.number() }),
+    }),
+  }),
+});
+
+export const adminUsageSnapshotDto = z.object({
+  range: adminRangeDto,
+  latest: usageSnapshotDayDto.nullable(),
+  days: z.array(usageSnapshotDayDto),
+});
