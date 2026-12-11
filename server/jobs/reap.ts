@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/server/db/client";
 import { log, errInfo } from "@/server/log";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { release } from "@/server/services/credits";
 import type { JobResult } from "./runner";
 
@@ -57,6 +58,7 @@ export async function reapStuckGenerations(now: Date = new Date()): Promise<JobR
       });
       if (marked.count === 0) continue; // finished meanwhile
       reaped++;
+      await recordAiCostSafe(gen.id);
       if (gen.versionId) {
         await db.responseVersion.updateMany({
           where: { id: gen.versionId, status: "STREAMING" },

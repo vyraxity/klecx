@@ -9,6 +9,7 @@ Klecx's housekeeping runs as **jobs**: small, idempotent tasks that a scheduler 
 | `reap-generations` | 5 min | AI calls still running after 10 min (the function was killed) → failed; their reserved credits are released and the answer/Ask they were writing is marked failed, so the UI offers a retry. |
 | `reap-ask-messages` | 5 min | Ask answers still "writing" and queued questions still "answering" after 10 min → failed. |
 | `send-emails` | 5 min | Notification emails that failed are sent again: after 5 min, 30 min, 2 h and 12 h (5 attempts in all). `notify()` still sends at once; this only retries. The share-created email isn't retried (it carries the live share link, which is never stored). |
+| `record-ai-costs` | 5 min | Safety net that writes missing `ai_cost_records` rows for finished AI calls if inline recording failed after settlement (Backoffice Step 3.1). |
 | `orphan-attachments` | hour | Unfinished uploads (> 1 h), uploads never sent with a message nor added as a document (> 24 h), and data-export ZIPs after their 24-hour download window: file deleted, then the row marked. |
 | `expire-ownership-transfers` | hour | Pending transfers past their date → expired; the sender gets an in-app notice ("Ownership transfer expired"). |
 | `run-alerts` | hour | `runAlertChecks()` (Step 10.2). |

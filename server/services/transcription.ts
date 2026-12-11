@@ -1,5 +1,6 @@
 import "server-only";
 import { assertAiFeature } from "@/server/flags";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { recordLimitHit } from "@/server/monitoring/limit-hits";
 import crypto from "crypto";
 import { fileTypeFromBuffer } from "file-type";
@@ -349,6 +350,7 @@ export async function transcribeAudio(
         },
       })
       .catch(() => {});
+    await recordAiCostSafe(generationId);
     throw err;
   }
 
@@ -367,6 +369,7 @@ export async function transcribeAudio(
         },
       })
       .catch(() => {});
+    await recordAiCostSafe(generationId);
     throw Errors.unprocessable("No speech detected in audio", "no_speech");
   }
 
@@ -402,6 +405,7 @@ export async function transcribeAudio(
       finishedAt: new Date(),
     },
   });
+  await recordAiCostSafe(generationId);
 
   return {
     text: cleanText,

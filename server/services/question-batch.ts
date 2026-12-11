@@ -1,5 +1,6 @@
 import "server-only";
 import { bestTextModel } from "@/lib/ai/default-model";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { firstTokenMarker } from "@/server/services/generation-timing";
 import { log, errInfo } from "@/server/log";
 import crypto from "node:crypto";
@@ -450,8 +451,14 @@ export async function runQuestionBatch(
             status: "COMPLETED",
             finishedAt: new Date(),
             chargedCredits,
+            usage: {
+              inputTokens: finalInputTokens,
+              outputTokens: finalOutputTokens,
+              thoughtTokens: reportedThoughtTokens,
+            },
           },
         });
+        await recordAiCostSafe(generationId);
 
         // Best-effort: questions may have been queued by other members, and
         // the runner may have left the page before the stream finished.
@@ -495,6 +502,7 @@ export async function runQuestionBatch(
               errorCode: "PROVIDER_ERROR",
             },
           });
+          await recordAiCostSafe(generationId);
 
           // Reset still-ANSWERING questions to FAILED so user can retry
           await db.annotation.updateMany({

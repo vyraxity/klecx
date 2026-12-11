@@ -12,6 +12,7 @@ import {
   pruneJobRuns,
 } from "./cleanup";
 import { enforceMemberLimits, reconcileBilling, refreshCreditPeriods } from "./billing";
+import { recordMissingAiCosts } from "./cost-records";
 import { runWithLock, type JobResult, type JobRunOutcome } from "./runner";
 import { JOB_SCHEDULES, isJobName, type JobName } from "@/lib/jobs/schedules";
 
@@ -28,6 +29,7 @@ const JOBS: Record<JobName, (now: Date) => Promise<JobResult>> = {
   "reap-generations": (now) => reapStuckGenerations(now),
   "reap-ask-messages": (now) => reapStuckAskMessages(now),
   "send-emails": (now) => sendPendingEmails(now),
+  "record-ai-costs": () => recordMissingAiCosts(),
   "orphan-attachments": (now) => cleanOrphanAttachments(now),
   "expire-ownership-transfers": (now) => expireOwnershipTransfers(now),
   "run-alerts": async (now) => {

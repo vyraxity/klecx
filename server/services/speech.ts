@@ -1,5 +1,6 @@
 import "server-only";
 import { assertAiFeature } from "@/server/flags";
+import { recordAiCostSafe } from "@/server/monitoring/cost-records";
 import { recordLimitHit } from "@/server/monitoring/limit-hits";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@/server/db/generated/client";
@@ -340,6 +341,7 @@ export async function synthesizeReadAloudSegment(
         finishedAt: new Date(),
       },
     });
+    await recordAiCostSafe(generationId);
     return { url: await signedUrl(cache.storageId, cache.mime), seconds, cached: false, credits };
   } catch (err) {
     await release(account.id, generationId, `rel_speech_${generationId}`).catch(() => undefined);
@@ -349,6 +351,7 @@ export async function synthesizeReadAloudSegment(
         data: { status: "FAILED", errorCode: options.signal?.aborted ? "aborted" : "speech_failed", finishedAt: new Date() },
       })
       .catch(() => undefined);
+    await recordAiCostSafe(generationId);
     if (options.signal?.aborted) throw new ApiError(499, "aborted", "Cancelled");
     if (err instanceof SpeechProviderError || !(err instanceof ApiError)) {
       // The player falls back to the browser's voice.

@@ -17,6 +17,7 @@ export const JOB_SCHEDULES = {
   "reap-generations": "frequent",
   "reap-ask-messages": "frequent",
   "send-emails": "frequent",
+  "record-ai-costs": "frequent",
   "orphan-attachments": "hourly",
   "expire-ownership-transfers": "hourly",
   "run-alerts": "hourly",
