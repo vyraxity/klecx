@@ -2,6 +2,7 @@ import "server-only";
 import { PrismaClient } from "./generated/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { env } from "@/server/env";
+import { pgConnectionString } from "@/lib/db/pg-connection-string.mjs";
 
 // Bump to the latest migration name so dev hot-reload drops a client generated
 // against an older schema.
@@ -9,7 +10,10 @@ const CURRENT_SCHEMA_VER = "20261115_welcome_email";
 
 const make = () =>
   new PrismaClient({
-    adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: 10 }),
+    adapter: new PrismaPg({
+      connectionString: pgConnectionString(env.DATABASE_URL),
+      max: 10,
+    }),
   });
 
 const g = globalThis as unknown as {
