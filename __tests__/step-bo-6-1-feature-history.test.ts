@@ -43,7 +43,7 @@ async function callHistory(query = "", perms: string[] = ["features.read"]) {
     method: "GET",
     path: pathWithQuery,
     perms,
-    sub: adminId,
+    adminId,
     email: adminEmail,
   });
   const req = new NextRequest(`http://localhost:3000${pathWithQuery}`, {
@@ -72,7 +72,8 @@ beforeEach(() => {
 describe("Backoffice Step 6.1 — listFeatureFlagHistory & GET /api/v1/admin/features/history", () => {
   test("returns FEATURE_PAUSED / FEATURE_RESUMED entries newest first, filtered by key and paginated", async () => {
     const manager = makeAdmin(["features.read", "features.manage"]);
-    const baseTime = new Date("2026-12-11T10:00:00.000Z");
+    // Far in the future, so rows other suites write "now" (shared database) never sort ahead of these.
+    const baseTime = new Date("2099-01-01T10:00:00.000Z");
 
     // Seed controlled rows (plus an unrelated audit action and an unknown targetId that must be excluded).
     const r1 = await db.auditLog.create({
