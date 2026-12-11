@@ -197,6 +197,16 @@ beforeAll(async () => {
     create: { key: "voiceInput", reason: "privacy test", updatedByAdminId: "adm_privacy" },
     update: {},
   });
+  await db.auditLog.create({
+    data: {
+      actorType: "ADMIN",
+      adminId: "adm_privacy",
+      adminEmail: "privacy@example.com",
+      action: "FEATURE_PAUSED",
+      targetId: "voiceInput",
+      metadata: { reason: "privacy test", backofficeRequestId: `req_priv_${sfx}` },
+    },
+  });
   await db.monitoringAlert.upsert({
     where: { key: `privacy_${sfx}` },
     create: {
@@ -217,6 +227,7 @@ afterAll(async () => {
   await db.costDailyUserBreakdown.deleteMany({ where: { userId } });
   await db.costDailyAccount.deleteMany({ where: { billedAccountId: accountId } });
   await db.featureFlag.deleteMany({ where: { key: "voiceInput", updatedByAdminId: "adm_privacy" } });
+  await db.auditLog.deleteMany({ where: { adminId: "adm_privacy", targetId: "voiceInput" } });
   await db.auditLog.deleteMany({ where: { targetId: userId } });
   await db.monitoringAlert.deleteMany({ where: { key: `privacy_${sfx}` } });
   await db.workspace.deleteMany({ where: { ownerId: userId } });

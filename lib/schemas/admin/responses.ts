@@ -36,6 +36,24 @@ export const adminFeatureStateDto = z.object({
 });
 export const adminFeatureListDto = z.array(adminFeatureStateDto);
 
+/** Backoffice Step 6.1: allow-listed feature switch history from `audit_logs`. */
+export const adminFeatureHistoryEntryDto = z.object({
+  id: z.string(),
+  key: z.string(),
+  action: z.enum(["FEATURE_PAUSED", "FEATURE_RESUMED"]),
+  reason: z.string().nullable(),
+  byAdminId: z.string().nullable(),
+  byAdminEmail: z.string().nullable(),
+  byUserId: z.string().nullable(),
+  backofficeRequestId: z.string().nullable(),
+  createdAt: iso,
+});
+
+export const adminFeatureHistoryDto = z.object({
+  items: z.array(adminFeatureHistoryEntryDto),
+  nextCursor: z.string().nullable(),
+});
+
 const alertValues = z.record(z.string(), z.union([z.string(), z.number()]));
 export const adminAlertDto = z.object({
   key: z.string(),

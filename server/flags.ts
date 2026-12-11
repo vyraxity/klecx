@@ -167,6 +167,107 @@ export async function setFeatureFlag(
   return states.find((s) => s.key === key)!;
 }
 
+export interface AdminFeatureHistoryEntry {
+  id: string;
+  key: string;
+  action: "FEATURE_PAUSED" | "FEATURE_RESUMED";
+  reason: string | null;
+  byAdminId: string | null;
+  byAdminEmail: string | null;
+  byUserId: string | null;
+  backofficeRequestId: string | null;
+  createdAt: string;
+}
+
+export interface AdminFeatureHistoryPage {
+  items: AdminFeatureHistoryEntry[];
+  nextCursor: string | null;
+}
+
+const FEATURE_HISTORY_ACTIONS = ["FEATURE_PAUSED", "FEATURE_RESUMED"] as const;
+
+function encodeHistoryCursor(row: { createdAt: Date; id: string }): string {
+  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString("base64url");
+}
+
+function decodeHistoryCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
+  if (!cursor) return null;
+  try {
+    const [iso, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
+    const createdAt = new Date(iso ?? "");
+    if (!id || Number.isNaN(createdAt.getTime())) return null;
+    return { createdAt, id };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Admins (Backoffice Step 6.1): history of `FEATURE_PAUSED` / `FEATURE_RESUMED`
+ * changes from `audit_logs`, newest first, optionally filtered by switch key.
+ */
+export async function listFeatureFlagHistory(
+  caller: AdminCaller,
+  opts: { key?: FeatureKey; limit?: number; cursor?: string } = {}
+): Promise<AdminFeatureHistoryPage> {
+  requireAdminPermission(caller, "features.read");
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 100);
+  const after = decodeHistoryCursor(opts.cursor);
+
+  const rows = await db.auditLog.findMany({
+    where: {
+      action: { in: [...FEATURE_HISTORY_ACTIONS] },
+      targetId: opts.key ? opts.key : { in: [...FEATURE_KEYS] },
+      ...(after
+        ? {
+            OR: [
+              { createdAt: { lt: after.createdAt } },
+              { createdAt: after.createdAt, id: { lt: after.id } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    select: {
+      id: true,
+      action: true,
+      targetId: true,
+      adminId: true,
+      adminEmail: true,
+      userId: true,
+      metadata: true,
+      createdAt: true,
+    },
+  });
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const items: AdminFeatureHistoryEntry[] = page.map((row) => {
+    const meta =
+      row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+        ? (row.metadata as Record<string, unknown>)
+        : null;
+    return {
+      id: row.id,
+      key: row.targetId!,
+      action: row.action as "FEATURE_PAUSED" | "FEATURE_RESUMED",
+      reason: typeof meta?.reason === "string" ? meta.reason : null,
+      byAdminId: row.adminId,
+      byAdminEmail: row.adminEmail,
+      byUserId: row.userId,
+      backofficeRequestId:
+        typeof meta?.backofficeRequestId === "string" ? meta.backofficeRequestId : null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
+
+  return {
+    items,
+    nextCursor: hasMore ? encodeHistoryCursor(page[page.length - 1]!) : null,
+  };
+}
+
 /** Tests: forget the cached runtime pauses. */
 export function resetFeatureFlagCacheForTesting(): void {
   cache = null;
