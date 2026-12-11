@@ -13,6 +13,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { pgConnectionString } from "../lib/db/pg-connection-string.mjs";
 
 export const BACKFILL_VERSION = "backfill";
 export const CREDIT_USD = 0.002;
@@ -445,7 +446,7 @@ async function main() {
   const batchArg = process.argv.find((a) => a.startsWith("--batch="));
   const batchSize = batchArg ? Math.max(1, Number.parseInt(batchArg.slice(8), 10) || 200) : 200;
 
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client({ connectionString: pgConnectionString(url) });
   await client.connect();
   try {
     const summary = await runBackfill(client, { apply, batchSize });

@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { pgConnectionString } from "../lib/db/pg-connection-string.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -31,7 +32,7 @@ async function main() {
     process.exit(1);
   }
   const names = readReservedGroupNames();
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client({ connectionString: pgConnectionString(url) });
   await client.connect();
   try {
     // Ids and usernames only: no emails or names in the output.

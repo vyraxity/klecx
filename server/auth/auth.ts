@@ -341,7 +341,6 @@ export const auth = betterAuth({
   },
   plugins: [
     bearer(),
-    nextCookies(),
     username({
       minUsernameLength: 3,
       maxUsernameLength: 30,
@@ -359,5 +358,9 @@ export const auth = betterAuth({
       // The pending-challenge cookie lasts 10 minutes.
       twoFactorCookieMaxAge: 10 * 60,
     }),
+    // Last: it forwards the cookies set by the plugins' `after` hooks (two-
+    // factor's challenge and trusted-device cookies) to Next.js. Better Auth
+    // warns at every start when a plugin with an `after` hook comes after it.
+    nextCookies(),
   ],
 });
