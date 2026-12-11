@@ -60,6 +60,7 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `POST /api/v1/admin/users/:id/purge-deleted` `{ force? }` | `users.erase` | `adminPurgeDeletedAccount()` |
 | `POST /api/v1/admin/users/:id/reset-username-limit` | `users.profile` | `resetUsernameLimit()` |
 | `GET /api/v1/admin/features` | `features.read` | `listFeatureFlags()` |
+| `GET /api/v1/admin/features/history?key&limit&cursor` | `features.read` | `listFeatureFlagHistory()` (`FEATURE_PAUSED` / `FEATURE_RESUMED` history from `audit_logs`) |
 | `PUT /api/v1/admin/features/:key` `{ enabled, reason? }` | `features.manage` | `setFeatureFlag()` |
 | `GET /api/v1/admin/alerts?limit` | `alerts.read` | `listAlerts()` |
 | `POST /api/v1/admin/alerts/run` | `alerts.manage` | `runAlertChecks()` |

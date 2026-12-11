@@ -24,6 +24,7 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "POST", path: "/api/v1/admin/users/:id/purge-deleted", permission: "users.erase" },
   { method: "POST", path: "/api/v1/admin/users/:id/reset-username-limit", permission: "users.profile" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
+  { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },
   { method: "GET", path: "/api/v1/admin/alerts", permission: "alerts.read" },
   { method: "POST", path: "/api/v1/admin/alerts/run", permission: "alerts.manage" },

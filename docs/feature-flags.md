@@ -53,7 +53,7 @@ Locally (`npm run dev`, not production), the old way still works until Backoffic
 
 Replace `ai` with any key from the table. Each answer shows `enabled` (what the app does now), `disabledByEnv` (off through `DISABLED_FEATURES`: change the variable and redeploy instead) and `paused` (who paused it — `byAdminId` for a backoffice admin, `byUserId` for a Klecx admin account — when and why).
 
-Every change is written to `audit_logs` (`FEATURE_PAUSED` / `FEATURE_RESUMED`, `target_id` = the key) and logged as `feature flag changed`. The pauses themselves are rows in `feature_flags` (a row means "off"). Deleting a row by hand also resumes the feature, within 10 seconds.
+Every change is written to `audit_logs` (`FEATURE_PAUSED` / `FEATURE_RESUMED`, `target_id` = the key) and logged as `feature flag changed`; `GET /api/v1/admin/features/history?key&limit&cursor` (`features.read`, Backoffice Step 6.1) exposes that history to the backoffice. The pauses themselves are rows in `feature_flags` (a row means "off"). Deleting a row by hand also resumes the feature, within 10 seconds.
 
 If the database can't be read, each server keeps the last pauses it knew about.
 

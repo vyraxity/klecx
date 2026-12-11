@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FEATURE_KEYS } from "@/lib/features/flags";
 
 /** Step 8.6: admin abuse operations (`/api/v1/admin/users/:id/*`). */
 export const suspendUserSchema = z
@@ -24,6 +25,13 @@ export const setFeatureFlagSchema = z
     reason: z.string().trim().max(500).optional(),
   })
   .strict();
+
+/** Backoffice Step 6.1: query params for `GET /api/v1/admin/features/history`. */
+export const adminFeatureHistoryQuerySchema = z.object({
+  key: z.enum(FEATURE_KEYS).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().trim().min(1).max(200).optional(),
+});
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
