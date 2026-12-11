@@ -13,6 +13,7 @@ Klecx's housekeeping runs as **jobs**: small, idempotent tasks that a scheduler 
 | `orphan-attachments` | hour | Unfinished uploads (> 1 h), uploads never sent with a message nor added as a document (> 24 h), and data-export ZIPs after their 24-hour download window: file deleted, then the row marked. |
 | `expire-ownership-transfers` | hour | Pending transfers past their date → expired; the sender gets an in-app notice ("Ownership transfer expired"). |
 | `run-alerts` | hour | `runAlertChecks()` (Step 10.2). |
+| `rollup-costs` | hour | Recomputes yesterday and today (UTC) in `cost_daily`, `cost_daily_accounts`, `cost_daily_user_breakdown`, `revenue_daily`, and `usage_snapshot_daily` from `ai_cost_records`, `billing_events`, storage, and emails (Backoffice Step 3.2). Supports `?backfill=1` or `?from=YYYY-MM-DD&to=YYYY-MM-DD` (≤ 366 days). |
 | `expire-invites-shares` | day | Pending invitations past their date → expired. (Share links have no stored status: their expiry is read from the date.) |
 | `purge-deleted` | day | Workspaces, projects and responses deleted more than 30 days ago are erased with their files (Privacy Policy: "permanently deleted … 30 days later"). A deleted project's workspaces stay (they were never deleted with it); they lose the project link. |
 | `delete-accounts` | day | Erases accounts whose 30-day restore period has ended (`purgeDueAccounts()`, Step 9.5). |

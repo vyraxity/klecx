@@ -119,13 +119,67 @@ function forbiddenIn(paths: string[], route: string): string[] {
 
 const sfx = Date.now().toString().slice(-7);
 const userId = `bo21p_user_${sfx}`;
+const accountId = `bo21p_acc_${sfx}`;
+const todayUtc = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
+
+function paramsFor(pattern: string, concrete: string): Record<string, string> {
+  const a = pattern.split("/");
+  const b = concrete.split("?")[0]!.split("/");
+  const out: Record<string, string> = {};
+  a.forEach((seg, i) => {
+    if (seg.startsWith(":")) out[seg.slice(1)] = b[i]!;
+  });
+  return out;
+}
 
 beforeAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = [key.publicJwk];
   mutableEnv.BACKOFFICE_AUDIENCE = AUDIENCE;
-  // Seed data the GET routes read: a user with content, a paused feature, an alert.
+  // Seed data the GET routes read: a user with content, a paused feature, an alert, and cost rollups.
   await db.user.create({ data: { id: userId, email: `${userId}@example.com`, name: "Privacy", emailVerified: true } });
+  await db.creditAccount.create({ data: { id: accountId, userId, allowancePlan: "LITE" } });
   await db.workspace.create({ data: { id: `${userId}_ws`, ownerId: userId, title: "Secret workspace title" } });
+  await db.costDailyAccount.upsert({
+    where: { day_billedAccountId: { day: todayUtc, billedAccountId: accountId } },
+    create: {
+      day: todayUtc,
+      billedAccountId: accountId,
+      userId,
+      payerPlan: "LITE",
+      payerInterval: "month",
+      calls: 1,
+      providerCostMicroUsd: BigInt(1000),
+      creditsCharged: BigInt(10),
+      listValueMicroUsd: BigInt(20000),
+      realizedValueMicroUsd: BigInt(62375),
+    },
+    update: {},
+  });
+  await db.costDailyUserBreakdown.upsert({
+    where: {
+      day_userId_scope_kind_modelKey: {
+        day: todayUtc,
+        userId,
+        scope: "PAID_BY_USER",
+        kind: "TEXT",
+        modelKey: "text-economy",
+      },
+    },
+    create: {
+      day: todayUtc,
+      userId,
+      scope: "PAID_BY_USER",
+      kind: "TEXT",
+      modelKey: "text-economy",
+      calls: 1,
+      failedCalls: 0,
+      providerCostMicroUsd: BigInt(1000),
+      creditsCharged: BigInt(10),
+      listValueMicroUsd: BigInt(20000),
+      realizedValueMicroUsd: BigInt(62375),
+    },
+    update: {},
+  });
   await db.featureFlag.upsert({
     where: { key: "voiceInput" },
     create: { key: "voiceInput", reason: "privacy test", updatedByAdminId: "adm_privacy" },
@@ -148,9 +202,12 @@ beforeAll(async () => {
 afterAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
+  await db.costDailyUserBreakdown.deleteMany({ where: { userId } });
+  await db.costDailyAccount.deleteMany({ where: { billedAccountId: accountId } });
   await db.featureFlag.deleteMany({ where: { key: "voiceInput", updatedByAdminId: "adm_privacy" } });
   await db.monitoringAlert.deleteMany({ where: { key: `privacy_${sfx}` } });
   await db.workspace.deleteMany({ where: { ownerId: userId } });
+  await db.creditAccount.deleteMany({ where: { id: accountId } });
   await db.user.deleteMany({ where: { id: userId } });
 });
 
@@ -182,7 +239,7 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
       const token = await signTestAdminToken({ key, audience: AUDIENCE, method: "GET", path: urlPath, perms: [...ADMIN_PERMISSIONS] });
       const res = await loadHandler(r.path, "GET")(
         new NextRequest(`http://localhost:3000${urlPath}`, { headers: { authorization: `Backoffice ${token}` } }),
-        { params: Promise.resolve({}) }
+        { params: Promise.resolve(paramsFor(r.path, urlPath)) }
       );
       expect(res.status).toBe(200);
       const body = await res.json();

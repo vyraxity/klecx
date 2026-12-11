@@ -143,6 +143,101 @@ export function readCreemEventData(type: string, object: unknown): BillingEventD
   };
 }
 
+/**
+ * Backoffice Step 3.2 — financial breakdown of a Creem webhook object, in
+ * minor units (cents). Verified against `docs.creem.io/code/webhooks.md` and
+ * `docs.creem.io/api-reference/endpoint/get-transaction.md` (2026-12-11):
+ * - `last_transaction.amount_paid` **includes** `tax_amount` (e.g. `amount: 1000`,
+ *   `tax_amount: 210`, `amount_paid: 1210`), and reflects any discount. Gross
+ *   revenue (ex-tax) is therefore `max(0, amount_paid - tax_amount)` (falling
+ *   back to `max(0, amount - discount_amount)` when `amount_paid` is absent).
+ * - Creem's transaction and webhook payloads have **no fee field** today;
+ *   `feeCents` reads `fee_amount`/`fee` if ever added, otherwise returns `null`
+ *   so the backoffice applies its configured fee rate (3.9% + $0.40).
+ */
+export type CreemEventFinancials = {
+  transactionId: string | null;
+  refundId: string | null;
+  disputeId: string | null;
+  grossPaymentCents: number;
+  taxCents: number;
+  feeCents: number | null;
+  refundExTaxCents: number;
+  refundTaxCents: number;
+  disputeExTaxCents: number;
+};
+
+function splitProportionalTax(
+  totalCents: number,
+  txAmountPaid: number | null,
+  txTaxAmount: number | null
+): { exTaxCents: number; taxCents: number } {
+  const safeTotal = Math.max(0, totalCents);
+  const tax = Math.max(0, txTaxAmount ?? 0);
+  if (txAmountPaid !== null && txAmountPaid > 0 && tax > 0) {
+    const exTax = Math.round((safeTotal * Math.max(0, txAmountPaid - tax)) / txAmountPaid);
+    return { exTaxCents: exTax, taxCents: Math.max(0, safeTotal - exTax) };
+  }
+  return { exTaxCents: safeTotal, taxCents: 0 };
+}
+
+export function readCreemEventFinancials(type: string, object: unknown): CreemEventFinancials {
+  const o = asObject(object) ?? {};
+  const isSubscription = type.startsWith("subscription.");
+  const txRaw = isSubscription ? (o.last_transaction ?? o.last_transaction_id) : o.transaction;
+  const tx = asObject(txRaw);
+  const transactionId = idOf(txRaw);
+
+  let grossPaymentCents = 0;
+  let taxCents = 0;
+  let feeCents: number | null = null;
+  let refundId: string | null = null;
+  let refundExTaxCents = 0;
+  let refundTaxCents = 0;
+  let disputeId: string | null = null;
+  let disputeExTaxCents = 0;
+
+  if (type === "subscription.paid") {
+    const amountPaid = asNumber(tx?.amount_paid);
+    const amount = asNumber(tx?.amount);
+    const discount = Math.max(0, asNumber(tx?.discount_amount) ?? 0);
+    taxCents = Math.max(0, asNumber(tx?.tax_amount) ?? 0);
+    if (amountPaid !== null) {
+      grossPaymentCents = Math.max(0, amountPaid - taxCents);
+    } else if (amount !== null) {
+      grossPaymentCents = Math.max(0, amount - discount);
+    }
+    feeCents =
+      asNumber(tx?.fee_amount) ??
+      asNumber(tx?.fee) ??
+      asNumber(o.fee_amount) ??
+      asNumber(o.fee);
+  } else if (type === "refund.created") {
+    refundId = idOf(o);
+    const refundTotal = Math.max(0, asNumber(o.refund_amount) ?? 0);
+    const split = splitProportionalTax(refundTotal, asNumber(tx?.amount_paid), asNumber(tx?.tax_amount));
+    refundExTaxCents = split.exTaxCents;
+    refundTaxCents = split.taxCents;
+  } else if (type === "dispute.created") {
+    disputeId = idOf(o);
+    const disputeTotal = Math.max(0, asNumber(o.amount) ?? asNumber(tx?.amount_paid) ?? 0);
+    const split = splitProportionalTax(disputeTotal, asNumber(tx?.amount_paid), asNumber(tx?.tax_amount));
+    disputeExTaxCents = split.exTaxCents;
+  }
+
+  return {
+    transactionId,
+    refundId,
+    disputeId,
+    grossPaymentCents,
+    taxCents,
+    feeCents,
+    refundExTaxCents,
+    refundTaxCents,
+    disputeExTaxCents,
+  };
+}
+
 export function createCreemProvider(config: CreemConfig, fetchImpl: FetchLike = fetch): BillingProvider {
   const base = config.apiBase.replace(/\/+$/, "");
 

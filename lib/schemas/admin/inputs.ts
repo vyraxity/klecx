@@ -24,3 +24,35 @@ export const setFeatureFlagSchema = z
     reason: z.string().trim().max(500).optional(),
   })
   .strict();
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Valid UTC calendar day string (`YYYY-MM-DD`). */
+export const utcDaySchema = z
+  .string()
+  .regex(DAY_RE, "Expected YYYY-MM-DD")
+  .refine((value) => {
+    const d = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+  }, "Invalid calendar date");
+
+/** Backoffice Step 3.2: common UTC day range (`from`/`to`, inclusive, ≤ 366 days). */
+export const adminDateRangeQuerySchema = z.object({
+  from: utcDaySchema.optional(),
+  to: utcDaySchema.optional(),
+});
+
+export const adminCostGroupBySchema = z.enum(["none", "kind", "model", "plan"]);
+export const adminCostBreakdownBySchema = z.enum(["kind", "model", "plan"]);
+
+export const adminCostTimeseriesQuerySchema = adminDateRangeQuerySchema.extend({
+  groupBy: adminCostGroupBySchema.optional(),
+});
+
+export const adminCostBreakdownQuerySchema = adminDateRangeQuerySchema.extend({
+  by: adminCostBreakdownBySchema.optional(),
+});
+
+export const adminCostTopAccountsQuerySchema = adminDateRangeQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});

@@ -314,7 +314,7 @@ async function deliverEmailWithRetry(
 ): Promise<boolean> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const res = await sendEmail(template, to, data as never, { locale });
+      const res = await sendEmail(template, to, data as never, { locale, fromNotification: true });
       if (res.success) {
         return true;
       }
@@ -398,6 +398,7 @@ export async function retryNotificationEmail(
   try {
     delivered = (await sendEmail(mapping.template, user.email, mapping.data as never, {
       locale: user.preference?.uiLocale ?? undefined,
+      fromNotification: true,
     })).success;
   } catch {
     delivered = false;
