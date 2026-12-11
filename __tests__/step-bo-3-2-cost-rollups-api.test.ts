@@ -582,6 +582,15 @@ describe("Backoffice Step 3.2 — rollup-costs job accuracy & idempotency", () =
     expect(snap.supportScreenshotBytes).toBeGreaterThanOrEqual(BigInt(2048));
     expect(snap.payingLiteMonth).toBeGreaterThanOrEqual(1);
     expect(snap.payingProYear).toBeGreaterThanOrEqual(1);
+    expect(snap.capturedAt).toEqual(NOW_DAY_2);
+
+    // Day 1 was first rolled up after it ended: emails and active accounts are
+    // counted, but storage and paying accounts can't be read for a past day, so
+    // they are "not captured" rather than today's numbers.
+    const pastSnap = await db.usageSnapshotDaily.findUniqueOrThrow({ where: { day: DAY_1 } });
+    expect(pastSnap.capturedAt).toBeNull();
+    expect(pastSnap.attachmentBytes).toBe(BigInt(0));
+    expect(pastSnap.payingLiteMonth).toBe(0);
 
     // Late row inserted on Day 1 is picked up on re-run without doubling earlier rows
     const lateRow = rec({
@@ -713,6 +722,20 @@ describe("Backoffice Step 3.2 — admin cost API routes, permissions, privacy & 
     expect(snapData.latest.day).toBe("2020-06-15");
     expect(snapData.latest.emails.authAndTransactional).toBe(2);
     expect(snapData.latest.storage.totalBytes).toBeGreaterThanOrEqual(4096 + 8192 + 16384 + 2048);
+    expect(snapData.latest.captured).toBe(true);
+
+    const pastRes = await callAdmin(
+      snapshotGET,
+      "/api/v1/admin/usage/snapshot?from=2020-06-14&to=2020-06-14",
+      ["costs.read"]
+    );
+    const past = (await pastRes.json()).data.latest;
+    expect(past).toMatchObject({
+      day: "2020-06-14",
+      captured: false,
+      storage: null,
+      accounts: { payingTotal: null, payingByPlan: null, payingByPlanInterval: null },
+    });
   });
 
   test("top-accounts requires costs.accounts and hides email without users.pii", async () => {
@@ -941,6 +964,7 @@ describe("Backoffice Step 3.2 — 1-year rollup latency benchmark (< 300 ms per 
       }
       snapshotRows.push({
         day,
+        capturedAt: new Date(day.getTime() + 23 * 3_600_000),
         attachmentBytes: BigInt(50_000_000),
         attachmentCount: 120,
         speechCacheBytes: BigInt(12_000_000),

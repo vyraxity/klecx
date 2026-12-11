@@ -352,6 +352,8 @@ export const adminUserCostsDto = z.object({
 
 const usageSnapshotDayDto = z.object({
   day: dayStr,
+  /** False for a day first rolled up after it ended: storage and paying counts are null. */
+  captured: z.boolean(),
   storage: z.object({
     attachmentBytes: z.number(),
     attachmentCount: z.number(),
@@ -361,7 +363,7 @@ const usageSnapshotDayDto = z.object({
     exportBytes: z.number(),
     supportScreenshotBytes: z.number(),
     totalBytes: z.number(),
-  }),
+  }).nullable(),
   emails: z.object({
     total: z.number(),
     notification: z.number(),
@@ -369,17 +371,17 @@ const usageSnapshotDayDto = z.object({
   }),
   accounts: z.object({
     active: z.number(),
-    payingTotal: z.number(),
+    payingTotal: z.number().nullable(),
     payingByPlan: z.object({
       LITE: z.number(),
       STANDARD: z.number(),
       PRO: z.number(),
-    }),
+    }).nullable(),
     payingByPlanInterval: z.object({
       LITE: z.object({ month: z.number(), year: z.number() }),
       STANDARD: z.object({ month: z.number(), year: z.number() }),
       PRO: z.object({ month: z.number(), year: z.number() }),
-    }),
+    }).nullable(),
   }),
 });
 

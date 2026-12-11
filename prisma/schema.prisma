@@ -1446,6 +1446,11 @@ model UsageSnapshotDaily {
   payingStandardYear     Int      @default(0) @map("paying_standard_year")
   payingProMonth         Int      @default(0) @map("paying_pro_month")
   payingProYear          Int      @default(0) @map("paying_pro_year")
+  /// When the point-in-time values (storage bytes, read-aloud cache, paying
+  /// accounts) were read. They can only be read live, so a day first rolled up
+  /// after it ended (a backfill) has null here and those columns at 0, meaning
+  /// "not captured", never today's numbers copied onto a past day.
+  capturedAt             DateTime? @map("captured_at")
   updatedAt              DateTime @updatedAt @map("updated_at")
 
   @@map("usage_snapshot_daily")

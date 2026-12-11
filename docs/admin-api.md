@@ -71,7 +71,7 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `GET /api/v1/admin/costs/unit-economics?from&to` | `costs.read` | `getAdminCostUnitEconomics()` (per plan and interval: paying accounts, revenue/account, mean/median/p95 cost, margin/account, accounts over payment count) |
 | `GET /api/v1/admin/costs/top-accounts?from&to&limit` | `costs.accounts` | `getAdminTopAccounts()` (by provider cost; `email` populated only when token also holds `users.pii`) |
 | `GET /api/v1/admin/users/:id/costs?from&to` | `costs.accounts` | `getAdminUserCosts()` (daily, by kind and model, paid by user vs spent in other people's workspaces; no workspace ids) |
-| `GET /api/v1/admin/usage/snapshot?from&to` | `costs.read` | `getAdminUsageSnapshot()` (daily storage bytes per kind, read-aloud cache totals, emails sent, active & paying accounts) |
+| `GET /api/v1/admin/usage/snapshot?from&to` | `costs.read` | `getAdminUsageSnapshot()` (daily storage bytes per kind, read-aloud cache totals, emails sent, active & paying accounts; `captured: false` with storage and paying counts `null` for a day first rolled up after it ended, since those are only read live) |
 
 ## Cost rollups and Creem revenue payload (Backoffice Step 3.2)
 

@@ -406,7 +406,6 @@ export async function rollupDay(
     notifEmails,
     directEmailsRaw,
     activeRaw,
-    existingSnapshot,
   ] = await Promise.all([
     db.$queryRaw<CostDailyRawRow[]>`
       SELECT
@@ -508,10 +507,6 @@ export async function rollupDay(
         SELECT actor_id AS uid FROM activity_log WHERE created_at >= ${dayStart} AND created_at < ${dayEnd}
       ) active_users
     `,
-    db.usageSnapshotDaily.findUnique({
-      where: { day: dayStart },
-      select: { day: true },
-    }),
   ]);
 
   const emailsNotification = notifEmails;
@@ -519,12 +514,12 @@ export async function rollupDay(
   const emailsSent = emailsNotification + emailsAuth;
   const activeAccounts = Number(activeRaw[0]?.count ?? 0);
 
-  // Capture fresh point-in-time storage & paying-account counts for today or when
-  // no snapshot exists yet for that day; preserve historical snapshots on re-runs.
-  const pointInTime =
-    isToday || !existingSnapshot
-      ? await computePointInTimeUsageSnapshot(now)
-      : null;
+  // Storage bytes, read-aloud cache totals and paying accounts can only be read
+  // live: capture them for today only. A past day keeps what was captured while
+  // it was today; a past day rolled up for the first time (a backfill) gets no
+  // point-in-time values (`capturedAt` null = "not captured"), never today's
+  // numbers.
+  const pointInTime = isToday ? await computePointInTimeUsageSnapshot(now) : null;
 
   const costDailyData = costDailyRaw.map((r) => ({
     day: dayStart,
@@ -596,36 +591,13 @@ export async function rollupDay(
       await tx.revenueDaily.createMany({ data: revenueRows });
     }
 
-    if (pointInTime) {
-      await tx.usageSnapshotDaily.upsert({
-        where: { day: dayStart },
-        create: {
-          day: dayStart,
-          ...pointInTime,
-          emailsSent,
-          emailsNotification,
-          emailsAuth,
-          activeAccounts,
-        },
-        update: {
-          ...pointInTime,
-          emailsSent,
-          emailsNotification,
-          emailsAuth,
-          activeAccounts,
-        },
-      });
-    } else {
-      await tx.usageSnapshotDaily.update({
-        where: { day: dayStart },
-        data: {
-          emailsSent,
-          emailsNotification,
-          emailsAuth,
-          activeAccounts,
-        },
-      });
-    }
+    const counters = { emailsSent, emailsNotification, emailsAuth, activeAccounts };
+    const live = pointInTime ? { ...pointInTime, capturedAt: now } : {};
+    await tx.usageSnapshotDaily.upsert({
+      where: { day: dayStart },
+      create: { day: dayStart, ...counters, ...live },
+      update: { ...counters, ...live },
+    });
   });
 
   return {

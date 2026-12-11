@@ -713,7 +713,7 @@ export async function getAdminCostUnitEconomics(
       GROUP BY plan, interval
     `,
     db.usageSnapshotDaily.findFirst({
-      where: { day: { gte: range.start, lte: range.end } },
+      where: { day: { gte: range.start, lte: range.end }, capturedAt: { not: null } },
       orderBy: { day: "desc" },
     }),
   ]);
@@ -746,8 +746,10 @@ export async function getAdminCostUnitEconomics(
     });
   }
 
-  const snapshotPaying = (plan: PlanKey, interval: "month" | "year" | null): number => {
-    if (!latestSnapshot || plan === "FREE") return 0;
+  /** Paying accounts on the range's last captured day; null when none was captured. */
+  const snapshotPaying = (plan: PlanKey, interval: "month" | "year" | null): number | null => {
+    if (!latestSnapshot) return null;
+    if (plan === "FREE") return 0;
     if (plan === "LITE") {
       return interval === "year" ? latestSnapshot.payingLiteYear : latestSnapshot.payingLiteMonth;
     }
@@ -766,8 +768,9 @@ export async function getAdminCostUnitEconomics(
 
     const activeAccounts = acc?.costs.length ?? 0;
     const snapCount = snapshotPaying(plan, interval);
-    const payingAccounts =
-      plan === "FREE" ? 0 : snapCount > 0 ? snapCount : activeAccounts;
+    // From the snapshot when one was captured in the range (0 is a real 0),
+    // else the accounts that used AI on that plan in the range.
+    const payingAccounts = plan === "FREE" ? 0 : (snapCount ?? activeAccounts);
 
     const planPriceMonthlyMicroUsd = planMonthlyPriceMicroUsd(plan, interval);
     const proratedPaymentMicroUsd = Math.round(
@@ -891,7 +894,6 @@ export async function getAdminTopAccounts(
           select: {
             id: true,
             userId: true,
-            allowancePlan: true,
             ...(hasPii ? { user: { select: { email: true } } } : {}),
           },
         })
@@ -902,7 +904,6 @@ export async function getAdminTopAccounts(
       a.id,
       {
         userId: a.userId,
-        allowancePlan: a.allowancePlan,
         email:
           hasPii && "user" in a && a.user && typeof a.user === "object" && "email" in a.user
             ? String((a.user as { email: string }).email)
@@ -939,7 +940,9 @@ export async function getAdminTopAccounts(
       billedAccountId: r.billed_account_id,
       userId,
       email,
-      plan: live?.allowancePlan ?? r.payer_plan,
+      // The plan on the range's last day with AI use (same row as `interval`),
+      // not today's plan, which may differ.
+      plan: r.payer_plan,
       interval: r.payer_interval ?? null,
       calls: num(r.calls),
       providerCostMicroUsd,
@@ -1136,10 +1139,14 @@ export async function getAdminUsageSnapshot(
     const payingLite = r.payingLiteMonth + r.payingLiteYear;
     const payingStandard = r.payingStandardMonth + r.payingStandardYear;
     const payingPro = r.payingProMonth + r.payingProYear;
+    // Storage and paying accounts are read live; a day backfilled after it
+    // ended has none (null), not zeros.
+    const captured = r.capturedAt !== null;
 
     return {
       day: formatDay(r.day),
-      storage: {
+      captured,
+      storage: !captured ? null : {
         attachmentBytes,
         attachmentCount: r.attachmentCount,
         speechCacheBytes,
@@ -1157,13 +1164,13 @@ export async function getAdminUsageSnapshot(
       },
       accounts: {
         active: r.activeAccounts,
-        payingTotal: payingLite + payingStandard + payingPro,
-        payingByPlan: {
+        payingTotal: captured ? payingLite + payingStandard + payingPro : null,
+        payingByPlan: !captured ? null : {
           LITE: payingLite,
           STANDARD: payingStandard,
           PRO: payingPro,
         },
-        payingByPlanInterval: {
+        payingByPlanInterval: !captured ? null : {
           LITE: { month: r.payingLiteMonth, year: r.payingLiteYear },
           STANDARD: { month: r.payingStandardMonth, year: r.payingStandardYear },
           PRO: { month: r.payingProMonth, year: r.payingProYear },
