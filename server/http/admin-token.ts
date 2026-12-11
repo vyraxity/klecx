@@ -39,6 +39,11 @@ const claimsSchema = z.object({
   bh: z.string().min(43).max(64).optional(),
   rid: z.string().min(1).max(128).optional(),
   reason: z.string().max(500).optional(),
+  // Backoffice Step 4.1: an approved IP reveal (guide A3). The backoffice adds
+  // both only while the approval is valid; `GET /users/:id/sign-in-ips` needs
+  // `ipSubject` = that id.
+  ipSubject: z.string().min(1).max(128).optional(),
+  approvalId: z.string().min(1).max(128).optional(),
 });
 
 export type AdminTokenFailure =
@@ -191,6 +196,9 @@ export async function verifyAdminToken(req: Request, rawBody: string): Promise<A
     requestId: claims.rid ?? null,
     ...(claims.reason?.trim() ? { reason: claims.reason.trim() } : {}),
     ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(claims.ipSubject && claims.approvalId
+      ? { ipReveal: { subject: claims.ipSubject, approvalId: claims.approvalId } }
+      : {}),
   };
 }
 

@@ -2500,7 +2500,9 @@
       "restore_expired": "Se eliminó hace más de 30 días y no se puede restaurar.",
       "ai_paused": "Las funciones de IA están en pausa por un momento. Vuelve a intentarlo más tarde.",
       "feature_paused": "Esta función está en pausa por un momento. Vuelve a intentarlo más tarde.",
-      "SIGNUPS_PAUSED": "Los nuevos registros están en pausa por ahora. Vuelve a intentarlo más tarde."
+      "SIGNUPS_PAUSED": "Los nuevos registros están en pausa por ahora. Vuelve a intentarlo más tarde.",
+      "invalid_cursor": "Esta página de resultados ya no está disponible. Vuelve a empezar desde la primera página.",
+      "ip_reveal_not_approved": "Para ver las direcciones IP de inicio de sesión hace falta una solicitud aprobada para esta persona."
     }
   },
   "Gates": {

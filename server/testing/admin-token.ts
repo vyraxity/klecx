@@ -36,6 +36,9 @@ export type AdminTokenOptions = {
   issuer?: string;
   /** Override or remove (`null`) the body hash. */
   bh?: string | null;
+  /** Backoffice Step 4.1: an approved IP reveal of this user id. */
+  ipSubject?: string;
+  approvalId?: string;
 };
 
 export async function signTestAdminToken(o: AdminTokenOptions): Promise<string> {
@@ -50,6 +53,8 @@ export async function signTestAdminToken(o: AdminTokenOptions): Promise<string> 
     ...(bh ? { bh } : {}),
     ...(o.reason ? { reason: o.reason } : {}),
     rid: o.rid ?? `bo-req-${randomUUID().slice(0, 8)}`,
+    ...(o.ipSubject ? { ipSubject: o.ipSubject } : {}),
+    ...(o.approvalId ? { approvalId: o.approvalId } : {}),
   })
     .setProtectedHeader({ alg: "EdDSA", kid: o.key.kid })
     .setIssuer(o.issuer ?? ADMIN_TOKEN_ISSUER)

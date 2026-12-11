@@ -36,6 +36,7 @@ How to use this file:
 - **Found:** Step 8.3.
 - **Why:** find a person's subscription from their email or from a Creem customer / subscription id, see its status, period and effective plan, and cancel it (at period end or immediately).
 - **Today:** `subscriptions` table; `cancelSubscription()` in `server/services/billing.ts` (period end only, for the person themselves); immediate cancellation only in the Creem dashboard.
+- **Built in Backoffice Step 4.1 (lookup):** `GET /api/v1/admin/users/search?q=` (`users.read`; exact id, email, username, Creem customer or subscription id; email prefix with `users.pii`) and `GET /api/v1/admin/users/:id` (subscription summary with both Creem ids, status, period, effective plan). Actions follow in Step 5.1.
 
 ### 6. Refund decisions
 - **Found:** Step 8.4.
@@ -46,6 +47,7 @@ How to use this file:
 - **Found:** Step 8.4.
 - **Why:** answer "why do I have N credits?" without reading the ledger by hand: the current allowance (`CreditAccount.allowancePlan` / `allowanceKey`), when it resets, and the last grants, expiries and refunds.
 - **Today:** `credit_accounts`, `credit_ledger`; `decideGrant()` in `server/billing/grants.ts` explains what the next grant will be.
+- **Built in Backoffice Step 4.1 (summary):** `GET /api/v1/admin/users/:id` shows the balances (plan + top-up), `allowancePlan` and `allowanceKey`. Grants and history follow in Step 5.2.
 
 ## Users and collaboration
 
@@ -90,17 +92,20 @@ How to use this file:
 - **Found:** Step 8.6.
 - **Why:** abuse reports and AUP violations (Creem asks merchants to be able to act on abuse), fraud, card testing.
 - **Today:** built in this app (`users.moderate`, backoffice token since Backoffice Step 2.1; every change in `audit_logs` with `actor_type = ADMIN`): `POST /api/v1/admin/users/:id/suspend { reason, freezeCredits? }` (sign-in refused with `ACCOUNT_SUSPENDED`, all sessions revoked), `/unsuspend`, `/freeze-credits { reason }` (`reserve()` → 403 `credits_frozen`), `/unfreeze-credits` (`server/services/account-moderation.ts`). The console needs the screens: find a person, see `suspendedAt` / `frozenAt` and the reason, act, and read the audit history.
+- **Built in Backoffice Step 4.1 (state):** `GET /api/v1/admin/users/:id` (`users.read`) shows `suspendedAt` + reason and the credits' `frozenAt` + reason; the person's `audit_logs` history: `GET /api/v1/admin/users/:id/audit?cursor` (ids and admin reasons only). Sign-in IPs (`GET /api/v1/admin/users/:id/sign-in-ips`) need `users.ip.request` and a token carrying an approved reveal of that person (`ipSubject` + `approvalId`), audited `ADMIN_VIEWED_IPS`.
 
 ### 15. Account access recovery (email and sign-in methods)
 - **Found:** Step 9.1.
 - **Why:** someone who lost access to their email inbox can't change their email address (Settings → Profile sends the approval link to the **current** address first), and someone whose only sign-in method is a social account they lost can't get back in. Support has to verify the person, then change the email or the sign-in methods for them.
 - **Today:** the person's own actions only: `POST /api/v1/me/email` (Better Auth's two-step change), `GET /api/v1/me/linked-accounts`, `DELETE /api/v1/me/linked-accounts/:provider` (`server/services/account-security.ts`; never the last method; `ACCOUNT_UNLINKED` and `PASSWORD_CHANGED` in `audit_logs`). Needed: admin actions to see a person's sign-in methods (the `accounts` table, provider ids only), change the email directly (then revoke sessions and email both addresses), remove a sign-in method or send a set-password link, each with an audit entry.
+- **Built in Backoffice Step 4.1 (read):** `GET /api/v1/admin/users/:id` lists the sign-in methods (provider ids, `users.pii` only). Recovery actions follow in Step 4.3.
 
 ### 16. A person's usage and credit history
 - **Found:** Step 9.3.
 - **Why:** "where did my credits go?", disputes and refund checks (the refund policy depends on how much of a payment was used) need the same view the person has, from the admin side.
 - **Today:** `getUsageSummary()`, `getUsageTimeseries()`, `getUsageByMember()` and `listCreditHistory()` in `server/services/usage.ts` take a user id; the `/api/v1/me/*` routes only serve the signed-in person. Needed: admin routes (or console reads) that call these for a looked-up user, read-only.
 - **Built in Backoffice Step 3.2 (costs part):** `GET /api/v1/admin/users/:id/costs` (`costs.accounts`) returns one person's daily AI costs, credits and realized value split by kind and model, separated into calls paid by them vs calls in other people's workspaces (no workspace ids; reads daily rollup tables). Credit history and usage routes follow in Step 5.2.
+- **Built in Backoffice Step 4.1 (summary):** the account page's counts (support tickets, exports, workspaces, projects, memberships, collaborators and limit) and credit balances. Full views in Phase 5.
 
 ### 17. Read-aloud audio cache
 - **Found:** Step 9.4.
@@ -122,6 +127,7 @@ How to use this file:
 - **Found:** two-factor sign-in (after Step 10.1).
 - **Why:** someone who lost their phone **and** their backup codes can't sign in with their password any more. Support verifies who they are (they write from the account's address; ask for details only the owner would know, e.g. recent workspace titles or their plan and payment date) and then removes two-factor so they can sign in and turn it on again. A locked challenge (too many wrong codes) also lifts by itself after a few minutes.
 - **Today:** `users.two_factor_enabled` and the `two_factors` row (encrypted secret and backup codes, `failed_verification_count`, `locked_until`); trusted devices are `verification` rows whose identifier starts with `trust-device-` and whose value is the user id. `POST /api/v1/admin/users/:id/reset-two-factor` (`users.security`, backoffice token, `server/services/two-factor.ts` → `adminResetTwoFactor()`) removes all of it, writes `ADMIN_RESET_TWO_FACTOR` to `audit_logs` and emails the person. Other changes are logged as `TWO_FACTOR_ENABLED`, `TWO_FACTOR_DISABLED` and `TWO_FACTOR_BACKUP_CODES_REGENERATED`. Needed: see whether a person has two-factor on (and whether it is locked right now), reset it with a required note of how identity was checked, and see the history of those audit entries.
+- **Built in Backoffice Step 4.1 (state):** `GET /api/v1/admin/users/:id` shows whether two-factor is on and `twoFactorLockedUntil` while repeated wrong codes lock it. The reset with an identity-check note follows in Step 4.2.
 
 ### 21. Metrics, alerts and error drills
 - **Found:** Step 10.2.

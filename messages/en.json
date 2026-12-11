@@ -2500,7 +2500,9 @@
       "restore_expired": "It was deleted more than 30 days ago and can't be restored.",
       "ai_paused": "AI features are paused for a moment. Please try again later.",
       "feature_paused": "This feature is paused for a moment. Please try again later.",
-      "SIGNUPS_PAUSED": "New sign-ups are paused for now. Please try again later."
+      "SIGNUPS_PAUSED": "New sign-ups are paused for now. Please try again later.",
+      "invalid_cursor": "This page of results is no longer available. Start again from the first page.",
+      "ip_reveal_not_approved": "Seeing sign-in IP addresses needs an approved request for this person."
     }
   },
   "Gates": {

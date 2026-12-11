@@ -26,6 +26,12 @@ export type AdminActor = {
   requestId: string | null;
   reason?: string;
   idempotencyKey?: string;
+  /**
+   * Backoffice Step 4.1: an approved, unexpired IP reveal (claims `ipSubject`
+   * and `approvalId`). Only `GET /api/v1/admin/users/:id/sign-in-ips` reads it,
+   * for that person only. Never set on the dev-cookie path.
+   */
+  ipReveal?: { subject: string; approvalId: string };
   /** The Klecx account behind a dev-cookie admin (never set for a token). */
   userId?: string;
 };
