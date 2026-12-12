@@ -1061,6 +1061,15 @@
       "greeting": "Hi,",
       "body": "Enter this code in Settings → Security to add a password to your Klecx account. It expires in {minutes} minutes.",
       "disclaimer": "If you didn't ask to add a password, ignore this email: nothing changes without the code. You may want to check your account's sessions in Settings → Sessions & devices."
+    },
+    "usernameChanged": {
+      "subject": "Your Klecx username was changed",
+      "heading": "New username",
+      "greeting": "Hi,",
+      "body": "Klecx support changed your username from @{previous} to @{username}. People now mention you as @{username}.",
+      "bodyNoPrevious": "Klecx support set your username to @{username}. People now mention you as @{username}.",
+      "button": "Open your profile",
+      "disclaimer": "This change doesn't use up your own username change. If you didn't ask for it, contact support."
     }
   },
   "AppShell": {
@@ -2538,9 +2547,12 @@
       "SIGNUPS_PAUSED": "New sign-ups are paused for now. Please try again later.",
       "invalid_cursor": "This page of results is no longer available. Start again from the first page.",
       "ip_reveal_not_approved": "Seeing sign-in IP addresses needs an approved request for this person.",
-      "account_deleted": "This account is deleted. Restore it first.",
       "email_in_use": "Another account already uses this email address.",
-      "email_failed": "The email couldn't be sent. Nothing was changed; try again."
+      "email_failed": "The email couldn't be sent. Nothing was changed; try again.",
+      "account_deleted": "This account is deleted.",
+      "invalid_username": "This username isn't allowed.",
+      "same_username": "That is already the username.",
+      "identity_check_required": "Say how the person's identity was verified."
     }
   },
   "Gates": {

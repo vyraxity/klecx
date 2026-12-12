@@ -201,6 +201,12 @@ export interface AccountDeletionScheduledData {
 
 export type AccountRestoredData = Record<string, never>;
 
+/** Backoffice Step 4.2: support changed the username. */
+export interface UsernameChangedData {
+  previous: string | null;
+  username: string;
+}
+
 export interface EmailTemplateMap {
   "verify-email": VerifyEmailData;
   "reset-password": ResetPasswordData;
@@ -230,6 +236,7 @@ export interface EmailTemplateMap {
   "data-export-ready": DataExportReadyData;
   "account-deletion-scheduled": AccountDeletionScheduledData;
   "account-restored": AccountRestoredData;
+  "username-changed": UsernameChangedData;
 }
 
 export type EmailTemplateName = keyof EmailTemplateMap;

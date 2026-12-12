@@ -312,16 +312,16 @@ describe("managing it", () => {
     sentEmails.length = 0;
 
     const user = { userId: oauthUserId, role: "USER", sessionId: "x", email: oauthEmail } as Actor;
-    await expectApiError(adminResetTwoFactor(user, userId), 403, "forbidden");
+    await expectApiError(adminResetTwoFactor(user, userId, { identityCheck: "Matched the billing email" }), 403, "forbidden");
 
     const admin = { userId: adminId, role: "ADMIN", sessionId: "y", email: "admin@example.com" } as Actor;
-    expect(await adminResetTwoFactor(admin, userId)).toEqual({ ok: true, wasEnabled: true });
+    expect(await adminResetTwoFactor(admin, userId, { identityCheck: "Matched the billing email" })).toEqual({ ok: true, wasEnabled: true });
     expect((await getTwoFactorStatus(userId)).enabled).toBe(false);
     expect(await db.auditLog.count({ where: { userId: adminId, action: "ADMIN_RESET_TWO_FACTOR", targetId: userId } })).toBe(1);
     expect(sentEmails.filter((m) => m.template === "two-factor-changed")).toEqual([
       expect.objectContaining({ to: email, data: expect.objectContaining({ kind: "resetBySupport" }) }),
     ]);
-    await expectApiError(adminResetTwoFactor(admin, "no-such-user"), 404, "not_found");
+    await expectApiError(adminResetTwoFactor(admin, "no-such-user", { identityCheck: "Matched the billing email" }), 404, "not_found");
   });
 });
 

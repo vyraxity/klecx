@@ -80,6 +80,18 @@ export const adminUserAuditQuerySchema = z.object({
 });
 
 /**
+ * Backoffice Step 4.2: how support verified who the person is (an internal
+ * note, kept in the audit metadata; never shown to the person).
+ */
+const identityCheckSchema = z.string().trim().min(10).max(1000);
+
+/** Backoffice Step 4.2: `POST /api/v1/admin/users/:id/reset-two-factor`. */
+export const adminResetTwoFactorSchema = z.object({ identityCheck: identityCheckSchema }).strict();
+
+/** Backoffice Step 4.2: `POST /api/v1/admin/users/:id/rename-username`. */
+export const adminRenameUsernameSchema = z.object({ username: z.string().trim().min(1).max(64) }).strict();
+
+/**
  * Backoffice Step 4.3: account access recovery. `identityCheck` is support's
  * note of how the person's identity was verified (stored in `audit_logs`).
  */

@@ -184,14 +184,26 @@ export async function disableTwoFactor(actor: Actor, password: string): Promise<
  * after support has verified who they are (`ADMIN_CONSOLE.md`). Their
  * sessions stay; the email tells them two-factor was removed.
  */
-export async function adminResetTwoFactor(caller: AdminCaller, userId: string): Promise<{ ok: true; wasEnabled: boolean }> {
+/**
+ * Backoffice Step 4.2: `identityCheck` is support's note of how they verified
+ * the person (required; kept in the audit metadata, never shown to the person).
+ */
+export async function adminResetTwoFactor(
+  caller: AdminCaller,
+  userId: string,
+  input: { identityCheck: string }
+): Promise<{ ok: true; wasEnabled: boolean }> {
   const admin = requireAdminPermission(caller, "users.security");
+  const identityCheck = input.identityCheck.trim().slice(0, 1000);
+  if (identityCheck.length < 10) {
+    throw Errors.badRequest("Say how the person's identity was verified", "identity_check_required");
+  }
   const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, twoFactorEnabled: true } });
   if (!user) throw Errors.notFound("User");
   const hadRow = await db.twoFactor.count({ where: { userId } });
   if (!user.twoFactorEnabled && hadRow === 0) return { ok: true, wasEnabled: false };
   await clearTwoFactor(userId);
-  await db.auditLog.create({ data: adminAuditData(admin, "ADMIN_RESET_TWO_FACTOR", userId) });
+  await db.auditLog.create({ data: adminAuditData(admin, "ADMIN_RESET_TWO_FACTOR", userId, { identityCheck }) });
   await sendEmail("two-factor-changed", user.email, { kind: "resetBySupport", time: new Date().toUTCString() }).catch(
     () => undefined
   );

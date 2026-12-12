@@ -35,6 +35,22 @@ export const adminSendPasswordLinkDto = z.object({
   expiresAt: z.string(),
 });
 
+/** Backoffice Step 4.2: end every session of a person. */
+export const adminRevokeSessionsDto = z.object({ revoked: z.number() });
+
+/** Backoffice Step 4.2: a username changed by support. */
+export const adminRenameUsernameDto = z.object({ previous: z.string().nullable(), username: z.string() });
+
+/**
+ * Backoffice Step 4.2: accounts whose username is now reserved for group
+ * mentions (`scripts/list-reserved-username-conflicts.mjs`). The username is
+ * the reserved word itself (`all`, `team`…), so it is shown without `users.pii`.
+ */
+export const adminReservedUsernameConflictsDto = z.object({
+  checked: z.number(),
+  items: z.array(z.object({ id: z.string(), username: z.string().nullable(), reservedName: z.string(), createdAt: iso })),
+});
+
 export const adminFeatureStateDto = z.object({
   key: z.string(),
   enabled: z.boolean(),
@@ -509,6 +525,8 @@ export const adminUserDetailDto = z.object({
     twoFactorEnabled: z.boolean(),
     /** Set while repeated wrong codes lock two-factor sign-in. */
     twoFactorLockedUntil: iso.nullable(),
+    /** Backoffice Step 4.2: username changes used (the person may change it once; support can reset it). */
+    usernameChangeCount: z.number(),
   }),
   /** Provider ids (`credential`, `google`, `github`); null without `users.pii`. */
   signInMethods: z.array(z.string()).nullable(),

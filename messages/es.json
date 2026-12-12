@@ -1061,6 +1061,15 @@
       "greeting": "Hola,",
       "body": "Introduce este código en Configuración → Seguridad para añadir una contraseña a tu cuenta de Klecx. Caduca en {minutes} minutos.",
       "disclaimer": "Si no pediste añadir una contraseña, ignora este correo: nada cambia sin el código. Puede que quieras revisar las sesiones de tu cuenta en Configuración → Sesiones y dispositivos."
+    },
+    "usernameChanged": {
+      "subject": "Se cambió tu nombre de usuario de Klecx",
+      "heading": "Nuevo nombre de usuario",
+      "greeting": "Hola:",
+      "body": "El soporte de Klecx cambió tu nombre de usuario de @{previous} a @{username}. Ahora te mencionan como @{username}.",
+      "bodyNoPrevious": "El soporte de Klecx estableció tu nombre de usuario como @{username}. Ahora te mencionan como @{username}.",
+      "button": "Abrir tu perfil",
+      "disclaimer": "Este cambio no cuenta como tu propio cambio de nombre de usuario. Si no lo pediste, contacta con el soporte."
     }
   },
   "AppShell": {
@@ -2538,9 +2547,12 @@
       "SIGNUPS_PAUSED": "Los nuevos registros están en pausa por ahora. Vuelve a intentarlo más tarde.",
       "invalid_cursor": "Esta página de resultados ya no está disponible. Vuelve a empezar desde la primera página.",
       "ip_reveal_not_approved": "Para ver las direcciones IP de inicio de sesión hace falta una solicitud aprobada para esta persona.",
-      "account_deleted": "Esta cuenta está eliminada. Restáurala primero.",
       "email_in_use": "Otra cuenta ya usa esta dirección de correo.",
-      "email_failed": "No se pudo enviar el correo. No se cambió nada; inténtalo de nuevo."
+      "email_failed": "No se pudo enviar el correo. No se cambió nada; inténtalo de nuevo.",
+      "account_deleted": "Esta cuenta está eliminada.",
+      "invalid_username": "Este nombre de usuario no está permitido.",
+      "same_username": "Ese ya es el nombre de usuario.",
+      "identity_check_required": "Indica cómo se verificó la identidad de la persona."
     }
   },
   "Gates": {

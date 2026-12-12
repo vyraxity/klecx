@@ -19,6 +19,8 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   // Backoffice Step 4.1. `users/search` before `users/:id`: a matcher that takes
   // the first pattern that fits must not read "search" as an id.
   { method: "GET", path: "/api/v1/admin/users/search", permission: "users.read" },
+  // Backoffice Step 4.2 (before `users/:id` for the same reason).
+  { method: "GET", path: "/api/v1/admin/users/reserved-username-conflicts", permission: "users.read" },
   { method: "GET", path: "/api/v1/admin/users/:id", permission: "users.read" },
   { method: "GET", path: "/api/v1/admin/users/:id/audit", permission: "users.read" },
   { method: "GET", path: "/api/v1/admin/users/:id/sign-in-ips", permission: "users.ip.request" },
@@ -29,6 +31,9 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "POST", path: "/api/v1/admin/users/:id/reset-two-factor", permission: "users.security" },
   { method: "POST", path: "/api/v1/admin/users/:id/purge-deleted", permission: "users.erase" },
   { method: "POST", path: "/api/v1/admin/users/:id/reset-username-limit", permission: "users.profile" },
+  // Backoffice Step 4.2.
+  { method: "POST", path: "/api/v1/admin/users/:id/revoke-sessions", permission: "users.security" },
+  { method: "POST", path: "/api/v1/admin/users/:id/rename-username", permission: "users.profile" },
   // Backoffice Step 4.3: account access recovery.
   { method: "POST", path: "/api/v1/admin/users/:id/change-email", permission: "users.security" },
   { method: "POST", path: "/api/v1/admin/users/:id/send-password-link", permission: "users.security" },

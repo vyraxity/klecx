@@ -128,6 +128,7 @@ describe("Step 1.7 & F0.2 — Transactional Email Module", () => {
       restoreUrl: "https://klecx.vyraxity.com/account/restore?token=r1",
     },
     "account-restored": {},
+    "username-changed": { previous: "all", username: "alice_k" },
     welcome: {
       name: "Alice",
     },
@@ -148,6 +149,7 @@ describe("Step 1.7 & F0.2 — Transactional Email Module", () => {
     "payment-failed",
     "support-ack",
     "support-notification",
+    "username-changed",
   ];
 
   afterEach(() => {
