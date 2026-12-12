@@ -59,6 +59,7 @@ How to use this file:
 ### 9. Reset a person's username-change limit
 - **Found:** earlier steps.
 - **Today:** `POST /api/v1/admin/users/:id/reset-username-limit` (`users.profile`; backoffice token since Backoffice Step 2.1). The console only needs a button.
+- **Built in Backoffice Step 4.2:** the person page's Actions menu has **Reset username limit** (`users.profile`, reason required); the account page shows `state.usernameChangeCount`.
 
 ### 10. Blocked sign-up email domains
 - **Found:** Step 8.4.
@@ -69,6 +70,7 @@ How to use this file:
 - **Found:** pre-10.6 fix PR 4 (2026-11-28).
 - **Why:** usernames such as `all`, `everyone`, `owner` or the role names are now reserved for group mentions (`RESERVED_FOR_GROUP_MENTIONS` in `lib/username.ts`). An account that took one earlier keeps it, but can't be mentioned by name (`@all` means everyone in the workspace). Support renames it (and tells the person), or asks them to choose another.
 - **Today:** `node scripts/list-reserved-username-conflicts.mjs` (with that environment's `DATABASE_URL`) lists the accounts (ids and usernames only). Renaming is a database edit of `users.username` / `display_username`; the person can also change it themselves in Settings → Profile if their change limit allows (§9 resets it). Needed: a "rename username" action that checks the new name like `validateUsernameFormat()`.
+- **Built in Backoffice Step 4.2:** `GET /api/v1/admin/users/reserved-username-conflicts` (`users.read`; what the script prints: ids, usernames and the reserved word, deleted accounts left out) and `POST /api/v1/admin/users/:id/rename-username { username }` (`users.profile`; `validateUsernameFormat()` incl. reserved names, unique, doesn't use up the person's own change, emails the person `username-changed`, audited `ADMIN_RENAME_USERNAME` with the old and new name). Backoffice: People → Reserved usernames (list with a Rename button) and Rename username in the person's Actions menu.
 
 ## Support
 
@@ -93,6 +95,7 @@ How to use this file:
 - **Why:** abuse reports and AUP violations (Creem asks merchants to be able to act on abuse), fraud, card testing.
 - **Today:** built in this app (`users.moderate`, backoffice token since Backoffice Step 2.1; every change in `audit_logs` with `actor_type = ADMIN`): `POST /api/v1/admin/users/:id/suspend { reason, freezeCredits? }` (sign-in refused with `ACCOUNT_SUSPENDED`, all sessions revoked), `/unsuspend`, `/freeze-credits { reason }` (`reserve()` → 403 `credits_frozen`), `/unfreeze-credits` (`server/services/account-moderation.ts`). The console needs the screens: find a person, see `suspendedAt` / `frozenAt` and the reason, act, and read the audit history.
 - **Built in Backoffice Step 4.1 (state):** `GET /api/v1/admin/users/:id` (`users.read`) shows `suspendedAt` + reason and the credits' `frozenAt` + reason; the person's `audit_logs` history: `GET /api/v1/admin/users/:id/audit?cursor` (ids and admin reasons only). Sign-in IPs (`GET /api/v1/admin/users/:id/sign-in-ips`) need `users.ip.request` and a token carrying an approved reveal of that person (`ipSubject` + `approvalId`), audited `ADMIN_VIEWED_IPS`.
+- **Built in Backoffice Step 4.2 (actions):** the person page's Actions menu: Suspend (with "also freeze credits"), Unsuspend, Freeze / Unfreeze credits (`users.moderate`, reason required), and End all sessions: `POST /api/v1/admin/users/:id/revoke-sessions` (`users.security`, audited `ADMIN_REVOKE_SESSIONS` with the count).
 
 ### 15. Account access recovery (email and sign-in methods)
 - **Found:** Step 9.1.
@@ -128,6 +131,7 @@ How to use this file:
 - **Why:** someone who lost their phone **and** their backup codes can't sign in with their password any more. Support verifies who they are (they write from the account's address; ask for details only the owner would know, e.g. recent workspace titles or their plan and payment date) and then removes two-factor so they can sign in and turn it on again. A locked challenge (too many wrong codes) also lifts by itself after a few minutes.
 - **Today:** `users.two_factor_enabled` and the `two_factors` row (encrypted secret and backup codes, `failed_verification_count`, `locked_until`); trusted devices are `verification` rows whose identifier starts with `trust-device-` and whose value is the user id. `POST /api/v1/admin/users/:id/reset-two-factor` (`users.security`, backoffice token, `server/services/two-factor.ts` → `adminResetTwoFactor()`) removes all of it, writes `ADMIN_RESET_TWO_FACTOR` to `audit_logs` and emails the person. Other changes are logged as `TWO_FACTOR_ENABLED`, `TWO_FACTOR_DISABLED` and `TWO_FACTOR_BACKUP_CODES_REGENERATED`. Needed: see whether a person has two-factor on (and whether it is locked right now), reset it with a required note of how identity was checked, and see the history of those audit entries.
 - **Built in Backoffice Step 4.1 (state):** `GET /api/v1/admin/users/:id` shows whether two-factor is on and `twoFactorLockedUntil` while repeated wrong codes lock it. The reset with an identity-check note follows in Step 4.2.
+- **Built in Backoffice Step 4.2:** `POST /api/v1/admin/users/:id/reset-two-factor` now requires `{ identityCheck }` (10–1,000 characters: how support verified the person), stored in the `ADMIN_RESET_TWO_FACTOR` audit metadata (never sent back to the backoffice). Backoffice: Reset two-factor in the Actions menu (step-up, the identity-check note and a reason).
 
 ### 21. Metrics, alerts and error drills
 - **Found:** Step 10.2.

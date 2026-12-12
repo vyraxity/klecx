@@ -54,16 +54,19 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | --- | --- | --- |
 | `GET /api/v1/admin/meta` | any valid token | environment (`BACKOFFICE_AUDIENCE`), version (`VERCEL_GIT_COMMIT_SHA`), permissions, routes |
 | `GET /api/v1/admin/users/search?q=` | `users.read` | `searchUsers()` (exact id, email, username with or without `@`, Creem customer or subscription id; email prefix ≥ 3 characters only with `users.pii`; ≤ 20; email masked `j•••@g•••.com` and username null without `users.pii`; `matchedBy`) |
-| `GET /api/v1/admin/users/:id` | `users.read` | `getAdminUser()` (account, state, sign-in methods with `users.pii`, subscription summary, effective plan, credits, counts, collaborator grace, last 10 audit rows) |
+| `GET /api/v1/admin/users/reserved-username-conflicts` | `users.read` | `listReservedUsernameConflicts()` (Backoffice Step 4.2: live accounts whose username or display username is in `RESERVED_FOR_GROUP_MENTIONS`; id, username, the reserved word, created; ≤ 500) |
+| `GET /api/v1/admin/users/:id` | `users.read` | `getAdminUser()` (account, state incl. `usernameChangeCount`, sign-in methods with `users.pii`, subscription summary, effective plan, credits, counts, collaborator grace, last 10 audit rows) |
 | `GET /api/v1/admin/users/:id/audit?cursor&limit` | `users.read` | `listUserAudit()` (rows the person wrote or that target them, newest first, 50 a page; metadata reduced to `…Id` values and, on admin rows, the reason) |
 | `GET /api/v1/admin/users/:id/sign-in-ips` | `users.ip.request` + `ipSubject` = `:id` | `listSignInIps()` (sessions' IP, browser, created, last active, 50 newest; 403 `ip_reveal_not_approved` without the reveal; audited `ADMIN_VIEWED_IPS` with the approval id; never on the dev cookie path) |
 | `POST /api/v1/admin/users/:id/suspend` `{ reason, freezeCredits? }` | `users.moderate` | `suspendUser()` |
 | `POST /api/v1/admin/users/:id/unsuspend` | `users.moderate` | `unsuspendUser()` |
 | `POST /api/v1/admin/users/:id/freeze-credits` `{ reason }` | `users.moderate` | `freezeCredits()` |
 | `POST /api/v1/admin/users/:id/unfreeze-credits` | `users.moderate` | `unfreezeCredits()` |
-| `POST /api/v1/admin/users/:id/reset-two-factor` | `users.security` | `adminResetTwoFactor()` |
+| `POST /api/v1/admin/users/:id/reset-two-factor` `{ identityCheck }` | `users.security` | `adminResetTwoFactor()` (`identityCheck`: how support verified the person, 10–1,000 characters, kept in the audit metadata; Backoffice Step 4.2) |
 | `POST /api/v1/admin/users/:id/purge-deleted` `{ force? }` | `users.erase` | `adminPurgeDeletedAccount()` |
 | `POST /api/v1/admin/users/:id/reset-username-limit` | `users.profile` | `resetUsernameLimit()` |
+| `POST /api/v1/admin/users/:id/revoke-sessions` | `users.security` | `adminRevokeSessions()` (Backoffice Step 4.2: ends every session; `{ revoked }`; audited `ADMIN_REVOKE_SESSIONS`) |
+| `POST /api/v1/admin/users/:id/rename-username` `{ username }` | `users.profile` | `adminRenameUsername()` (Backoffice Step 4.2: `validateUsernameFormat()` incl. reserved names → 400 `invalid_username`; 409 `username_taken` / `same_username` / `account_deleted`; change counter untouched; emails `username-changed`; audited `ADMIN_RENAME_USERNAME`) |
 | `GET /api/v1/admin/features` | `features.read` | `listFeatureFlags()` |
 | `GET /api/v1/admin/features/history?key&limit&cursor` | `features.read` | `listFeatureFlagHistory()` (`FEATURE_PAUSED` / `FEATURE_RESUMED` history from `audit_logs`) |
 | `PUT /api/v1/admin/features/:key` `{ enabled, reason? }` | `features.manage` | `setFeatureFlag()` |

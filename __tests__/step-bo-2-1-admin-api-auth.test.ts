@@ -53,6 +53,9 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/suspend")) return { path: p, body: JSON.stringify({ reason: "spam reports" }) };
   if (entry.path.endsWith("/freeze-credits")) return { path: p, body: JSON.stringify({ reason: "fraud check" }) };
   if (entry.path.endsWith("/purge-deleted")) return { path: p, body: "{}" };
+  // Backoffice Step 4.2.
+  if (entry.path.endsWith("/reset-two-factor")) return { path: p, body: JSON.stringify({ identityCheck: "Matched the billing email" }) };
+  if (entry.path.endsWith("/rename-username")) return { path: p, body: JSON.stringify({ username: `renamed_${sfx}` }) };
   if (entry.path.endsWith("/features/:key")) return { path: p, body: JSON.stringify({ enabled: true }) };
   return { path: p };
 }

@@ -39,6 +39,7 @@ import {
 import { renderMentioned } from "./templates/mentioned";
 import { renderWelcome } from "./templates/welcome";
 import { renderBillingAlert, renderSubscriptionChanged } from "./templates/billing";
+import { renderUsernameChanged } from "./templates/username-changed";
 import { renderAccountDeletionScheduled, renderAccountRestored, renderDataExportReady } from "./templates/account-data";
 
 export type {
@@ -214,6 +215,8 @@ export async function renderEmail<T extends EmailTemplateName>(
       return renderAccountDeletionScheduled(data as EmailTemplateMap["account-deletion-scheduled"], t, to);
     case "account-restored":
       return renderAccountRestored(data as EmailTemplateMap["account-restored"], t, to);
+    case "username-changed":
+      return renderUsernameChanged(data as EmailTemplateMap["username-changed"], t, to);
     default: {
       const exhaustiveCheck: never = template;
       throw new Error(`Unknown email template: ${exhaustiveCheck}`);

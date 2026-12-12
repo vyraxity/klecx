@@ -196,6 +196,7 @@ describe("Step F0.2 — Site configuration: emails, company identity, links from
         restoreUrl: "https://app.example.test/account/restore?token=r1",
       },
       "account-restored": {},
+      "username-changed": { previous: "all", username: "alice_k" },
       welcome: {
         name: "Ada",
       },
