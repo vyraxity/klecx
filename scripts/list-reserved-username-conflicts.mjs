@@ -3,8 +3,8 @@
 //
 // Such a person can no longer be mentioned by name (`@all` means everyone),
 // and nobody new can take the name. Read only: it changes nothing. Rename the
-// accounts it lists (ADMIN_CONSOLE.md §24; today a database edit) or ask the
-// people to pick another username.
+// accounts it lists (ADMIN_CONSOLE.md §24: the backoffice's People → Reserved
+// usernames since Backoffice Step 4.2) or ask the people to pick another username.
 //
 // Usage (with that environment's DATABASE_URL in the shell, never committed):
 //   DATABASE_URL=… node scripts/list-reserved-username-conflicts.mjs

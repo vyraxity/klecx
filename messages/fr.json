@@ -1026,6 +1026,15 @@
       "greeting": "Bonjour,",
       "body": "Saisissez ce code dans Paramètres → Sécurité pour ajouter un mot de passe à votre compte Klecx. Il expire dans {minutes} minutes.",
       "disclaimer": "Si vous n'avez pas demandé à ajouter un mot de passe, ignorez cet e-mail : rien ne change sans le code. Vous pouvez vérifier les sessions de votre compte dans Paramètres → Sessions et appareils."
+    },
+    "usernameChanged": {
+      "subject": "Votre nom d'utilisateur Klecx a été modifié",
+      "heading": "Nouveau nom d'utilisateur",
+      "greeting": "Bonjour,",
+      "body": "Le support Klecx a changé votre nom d'utilisateur de @{previous} en @{username}. On vous mentionne désormais avec @{username}.",
+      "bodyNoPrevious": "Le support Klecx a défini votre nom d'utilisateur sur @{username}. On vous mentionne désormais avec @{username}.",
+      "button": "Ouvrir votre profil",
+      "disclaimer": "Ce changement ne compte pas comme votre propre changement de nom d'utilisateur. Si vous ne l'avez pas demandé, contactez le support."
     }
   },
   "AppShell": {
@@ -2502,7 +2511,11 @@
       "feature_paused": "Cette fonction est en pause pour un moment. Veuillez réessayer plus tard.",
       "SIGNUPS_PAUSED": "Les nouvelles inscriptions sont en pause pour le moment. Veuillez réessayer plus tard.",
       "invalid_cursor": "Cette page de résultats n'est plus disponible. Recommencez depuis la première page.",
-      "ip_reveal_not_approved": "Voir les adresses IP de connexion nécessite une demande approuvée pour cette personne."
+      "ip_reveal_not_approved": "Voir les adresses IP de connexion nécessite une demande approuvée pour cette personne.",
+      "account_deleted": "Ce compte est supprimé.",
+      "invalid_username": "Ce nom d'utilisateur n'est pas autorisé.",
+      "same_username": "C'est déjà le nom d'utilisateur.",
+      "identity_check_required": "Indiquez comment l'identité de la personne a été vérifiée."
     }
   },
   "Gates": {

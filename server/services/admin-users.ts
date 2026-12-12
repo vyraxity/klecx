@@ -213,6 +213,7 @@ export async function getAdminUser(caller: AdminCaller, userId: string) {
       suspendedAt: true,
       suspendedReason: true,
       twoFactorEnabled: true,
+      usernameChangeCount: true,
       twoFactor: { select: { lockedUntil: true } },
       accounts: { select: { providerId: true } },
       creditAccount: {
@@ -309,6 +310,7 @@ export async function getAdminUser(caller: AdminCaller, userId: string) {
       creditsFrozenReason: user.creditAccount?.frozenReason ?? null,
       twoFactorEnabled: user.twoFactorEnabled,
       twoFactorLockedUntil: lockedUntil && lockedUntil > now ? lockedUntil.toISOString() : null,
+      usernameChangeCount: user.usernameChangeCount,
     },
     signInMethods: pii ? [...new Set(user.accounts.map((a) => a.providerId))].sort() : null,
     subscription: sub

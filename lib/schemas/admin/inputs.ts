@@ -78,3 +78,15 @@ export const adminUserAuditQuerySchema = z.object({
   cursor: z.string().trim().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+
+/**
+ * Backoffice Step 4.2: how support verified who the person is (an internal
+ * note, kept in the audit metadata; never shown to the person).
+ */
+const identityCheckSchema = z.string().trim().min(10).max(1000);
+
+/** Backoffice Step 4.2: `POST /api/v1/admin/users/:id/reset-two-factor`. */
+export const adminResetTwoFactorSchema = z.object({ identityCheck: identityCheckSchema }).strict();
+
+/** Backoffice Step 4.2: `POST /api/v1/admin/users/:id/rename-username`. */
+export const adminRenameUsernameSchema = z.object({ username: z.string().trim().min(1).max(64) }).strict();
