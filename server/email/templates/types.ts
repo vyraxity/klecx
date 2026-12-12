@@ -76,6 +76,14 @@ export interface TwoFactorChangedData {
   time: string;
 }
 
+/** Backoffice Step 4.3: support recovered access to the account. */
+export type AccountRecoveryData =
+  | { kind: "emailChangedOld"; time: string; /** masked */ newEmail: string }
+  | { kind: "emailChangedNew"; time: string }
+  | { kind: "methodRemoved"; time: string; /** the OAuth provider's display name */ providerName: string }
+  | { kind: "passwordRemoved"; time: string }
+  | { kind: "passwordLink"; time: string; url: string; hours: number };
+
 export interface ShareCreatedData {
   title: string;
   shareUrl: string;
@@ -202,6 +210,7 @@ export interface EmailTemplateMap {
   "password-changed": PasswordChangedData;
   "password-set-code": PasswordSetCodeData;
   "two-factor-changed": TwoFactorChangedData;
+  "account-recovery": AccountRecoveryData;
   "monitoring-alert": MonitoringAlertData;
   "change-email-confirm": ChangeEmailConfirmData;
   "change-email-verify": ChangeEmailVerifyData;

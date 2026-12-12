@@ -78,3 +78,26 @@ export const adminUserAuditQuerySchema = z.object({
   cursor: z.string().trim().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+
+/**
+ * Backoffice Step 4.3: account access recovery. `identityCheck` is support's
+ * note of how the person's identity was verified (stored in `audit_logs`).
+ */
+const recoveryIdentityCheck = z.string().trim().min(10).max(500);
+
+export const adminChangeEmailSchema = z
+  .object({
+    newEmail: z.string().trim().toLowerCase().email().max(254),
+    identityCheck: recoveryIdentityCheck,
+  })
+  .strict();
+
+export const adminRemoveSignInMethodSchema = z
+  .object({
+    identityCheck: recoveryIdentityCheck,
+    /** Required to remove the last way to sign in: a set-password link goes out first. */
+    sendPasswordLink: z.boolean().optional(),
+  })
+  .strict();
+
+export const adminSignInMethodParamSchema = z.enum(["credential", "google", "github"]);

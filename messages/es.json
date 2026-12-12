@@ -992,6 +992,41 @@
         "body": "A petición tuya, el soporte de Klecx quitó el inicio de sesión en dos pasos de tu cuenta el {time}. Puedes volver a activarlo en tu configuración de seguridad."
       }
     },
+    "accountRecovery": {
+      "greeting": "Hola:",
+      "disclaimer": "Si no pediste esto al soporte de Klecx, responde a este correo o contacta con soporte de inmediato.",
+      "emailChangedOld": {
+        "subject": "Se cambió la dirección de correo de tu cuenta de Klecx",
+        "heading": "Dirección de correo cambiada",
+        "body": "A petición tuya, el soporte de Klecx cambió la dirección de correo de tu cuenta de Klecx a {newEmail} el {time}. Se cerró tu sesión en todos los dispositivos y esta dirección ya no sirve para iniciar sesión.",
+        "button": "Revisar la configuración de seguridad"
+      },
+      "emailChangedNew": {
+        "subject": "Esta es ahora la dirección de correo de tu cuenta de Klecx",
+        "heading": "Tu nuevo correo para iniciar sesión",
+        "body": "A petición tuya, el soporte de Klecx puso esta dirección como correo de tu cuenta de Klecx el {time}. Se cerró tu sesión en todos los dispositivos: vuelve a iniciar sesión con esta dirección.",
+        "button": "Iniciar sesión"
+      },
+      "methodRemoved": {
+        "subject": "Se quitó un método de inicio de sesión de tu cuenta de Klecx",
+        "heading": "Método de inicio de sesión quitado",
+        "body": "A petición tuya, el soporte de Klecx quitó el inicio de sesión con {providerName} de tu cuenta de Klecx el {time}. Se cerró tu sesión en todos los dispositivos.",
+        "button": "Revisar la configuración de seguridad"
+      },
+      "passwordRemoved": {
+        "subject": "Se quitó la contraseña de tu cuenta de Klecx",
+        "heading": "Contraseña quitada",
+        "body": "A petición tuya, el soporte de Klecx quitó la contraseña de tu cuenta de Klecx el {time}. Se cerró tu sesión en todos los dispositivos.",
+        "button": "Revisar la configuración de seguridad"
+      },
+      "passwordLink": {
+        "subject": "Crea una contraseña para tu cuenta de Klecx",
+        "heading": "Crea una contraseña",
+        "body": "A petición tuya, el soporte de Klecx te envió este enlace para crear una contraseña para tu cuenta de Klecx. Elige una contraseña nueva con el botón de abajo y luego inicia sesión con tu dirección de correo y esa contraseña.",
+        "button": "Crear una contraseña",
+        "disclaimer": "Este enlace caduca en {hours, plural, one {# hora} other {# horas}}. Si no lo pediste al soporte de Klecx, ignora este correo: nada cambia hasta que se use el enlace."
+      }
+    },
     "monitoringAlert": {
       "subject": "{critical, plural, =0 {Klecx: {count, plural, one {# alerta} other {# alertas}}} other {Klecx: {count, plural, one {# alerta} other {# alertas}} ({critical} críticas)}}",
       "heading": "Alerta de supervisión",
@@ -2502,7 +2537,10 @@
       "feature_paused": "Esta función está en pausa por un momento. Vuelve a intentarlo más tarde.",
       "SIGNUPS_PAUSED": "Los nuevos registros están en pausa por ahora. Vuelve a intentarlo más tarde.",
       "invalid_cursor": "Esta página de resultados ya no está disponible. Vuelve a empezar desde la primera página.",
-      "ip_reveal_not_approved": "Para ver las direcciones IP de inicio de sesión hace falta una solicitud aprobada para esta persona."
+      "ip_reveal_not_approved": "Para ver las direcciones IP de inicio de sesión hace falta una solicitud aprobada para esta persona.",
+      "account_deleted": "Esta cuenta está eliminada. Restáurala primero.",
+      "email_in_use": "Otra cuenta ya usa esta dirección de correo.",
+      "email_failed": "No se pudo enviar el correo. No se cambió nada; inténtalo de nuevo."
     }
   },
   "Gates": {
