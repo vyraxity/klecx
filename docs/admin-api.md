@@ -67,6 +67,9 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `POST /api/v1/admin/users/:id/reset-username-limit` | `users.profile` | `resetUsernameLimit()` |
 | `POST /api/v1/admin/users/:id/revoke-sessions` | `users.security` | `adminRevokeSessions()` (Backoffice Step 4.2: ends every session; `{ revoked }`; audited `ADMIN_REVOKE_SESSIONS`) |
 | `POST /api/v1/admin/users/:id/rename-username` `{ username }` | `users.profile` | `adminRenameUsername()` (Backoffice Step 4.2: `validateUsernameFormat()` incl. reserved names → 400 `invalid_username`; 409 `username_taken` / `same_username` / `account_deleted`; change counter untouched; emails `username-changed`; audited `ADMIN_RENAME_USERNAME`) |
+| `POST /api/v1/admin/users/:id/change-email` `{ newEmail, identityCheck }` | `users.security` | `adminChangeEmail()` (Backoffice Step 4.3: refuses the same (422 `same_email`), throwaway (422 `DISPOSABLE_EMAIL`) and taken (409 `email_in_use`) addresses; sets it verified, revokes every session, emails the old address (new one masked) and the new one; audited `ADMIN_CHANGE_EMAIL`) |
+| `POST /api/v1/admin/users/:id/send-password-link` | `users.security` | `adminSendPasswordLink()` (Better Auth reset token, Better Auth's expiry (1 h), page `/auth/reset-password`; creates the password on an account that has none; 502 `email_failed` leaves no usable link; audited `ADMIN_SEND_PASSWORD_LINK`) |
+| `DELETE /api/v1/admin/users/:id/sign-in-methods/:provider` `{ identityCheck, sendPasswordLink? }` | `users.security` | `adminRemoveSignInMethod()` (`google` \| `github` \| `credential`; the last method only with `sendPasswordLink: true` (else 409 `last_sign_in_method`), the link goes out first; revokes every session; audited `ADMIN_REMOVE_SIGN_IN_METHOD`) |
 | `GET /api/v1/admin/features` | `features.read` | `listFeatureFlags()` |
 | `GET /api/v1/admin/features/history?key&limit&cursor` | `features.read` | `listFeatureFlagHistory()` (`FEATURE_PAUSED` / `FEATURE_RESUMED` history from `audit_logs`) |
 | `PUT /api/v1/admin/features/:key` `{ enabled, reason? }` | `features.manage` | `setFeatureFlag()` |
@@ -94,6 +97,10 @@ All `/api/v1/admin/costs/*`, `/api/v1/admin/users/:id/costs`, and `/api/v1/admin
 ## Privacy
 
 Admins manage accounts and money, not content (guide A4). Every admin route declares `response:`, a zod **allow-list** in `lib/schemas/admin/responses.ts`; `route()` parses the handler's result with it, so unlisted keys never leave Klecx. `__tests__/step-bo-2-1-admin-dto-privacy.test.ts` fails when a schema or a real answer contains a forbidden key (`title`, `content`, `text`, `prompt`, `body`, `markdown`, `token`, `secret`, `answer`, `transcript`, …) that its `ALLOWED` map doesn't name with a reason. Admin answers are English and skip the deleted-user name translation.
+
+## Account access recovery (Backoffice Step 4.3)
+
+`change-email`, `send-password-link` and `sign-in-methods/:provider` (`server/services/admin-access-recovery.ts`) act only after support verified the person; the backoffice asks for step-up and shows the checklist. All three refuse deleted accounts (409 `account_deleted`, restore first) and Klecx `ADMIN` accounts (403 `admin_target`), are limited to 10 an hour per person (`admin:recovery`), store `identityCheck` (10–500 characters) in the audit metadata (never an email address: audit rows outlive erasure) and email the person (`account-recovery` template, `en`/`es`/`fr`). The set-password link is Better Auth's own reset token (`reset-password:<token>` in `verifications`), so `POST /api/auth/reset-password` checks the password as usual and, in better-auth 1.7, creates the `credential` account when the person had none. Creem keeps the customer's old email for receipts until it is changed in Creem.
 
 ## Audit
 

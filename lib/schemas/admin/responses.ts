@@ -21,6 +21,20 @@ export const adminSuspendDto = z.object({ suspendedAt: iso, creditsFrozen: z.boo
 export const adminResetTwoFactorDto = z.object({ ok: z.literal(true), wasEnabled: z.boolean() });
 export const adminPurgeDto = z.object({ purged: z.boolean() });
 
+/** Backoffice Step 4.3: account access recovery answers (no email addresses). */
+export const adminChangeEmailDto = z.object({ ok: z.literal(true), revokedSessions: z.number().int() });
+export const adminRemoveSignInMethodDto = z.object({
+  ok: z.literal(true),
+  provider: z.enum(["credential", "google", "github"]),
+  passwordLinkSent: z.boolean(),
+  revokedSessions: z.number().int(),
+});
+export const adminSendPasswordLinkDto = z.object({
+  ok: z.literal(true),
+  hadPassword: z.boolean(),
+  expiresAt: z.string(),
+});
+
 /** Backoffice Step 4.2: end every session of a person. */
 export const adminRevokeSessionsDto = z.object({ revoked: z.number() });
 

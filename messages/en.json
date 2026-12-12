@@ -992,6 +992,41 @@
         "body": "At your request, Klecx support removed two-factor sign-in from your account on {time}. You can turn it back on in your security settings."
       }
     },
+    "accountRecovery": {
+      "greeting": "Hi,",
+      "disclaimer": "If you didn't ask Klecx support for this, reply to this email or contact support right away.",
+      "emailChangedOld": {
+        "subject": "The email address of your Klecx account was changed",
+        "heading": "Email address changed",
+        "body": "At your request, Klecx support changed the email address of your Klecx account to {newEmail} on {time}. You were signed out on every device, and this address no longer signs in.",
+        "button": "Review security settings"
+      },
+      "emailChangedNew": {
+        "subject": "This is now the email address of your Klecx account",
+        "heading": "Your new sign-in email",
+        "body": "At your request, Klecx support made this the email address of your Klecx account on {time}. You were signed out on every device: sign in again with this address.",
+        "button": "Sign in"
+      },
+      "methodRemoved": {
+        "subject": "A sign-in method was removed from your Klecx account",
+        "heading": "Sign-in method removed",
+        "body": "At your request, Klecx support removed {providerName} sign-in from your Klecx account on {time}. You were signed out on every device.",
+        "button": "Review security settings"
+      },
+      "passwordRemoved": {
+        "subject": "The password of your Klecx account was removed",
+        "heading": "Password removed",
+        "body": "At your request, Klecx support removed the password from your Klecx account on {time}. You were signed out on every device.",
+        "button": "Review security settings"
+      },
+      "passwordLink": {
+        "subject": "Set a password for your Klecx account",
+        "heading": "Set a password",
+        "body": "At your request, Klecx support sent you this link to set a password for your Klecx account. Choose a new password with the button below, then sign in with your email address and that password.",
+        "button": "Set a password",
+        "disclaimer": "This link expires in {hours, plural, one {# hour} other {# hours}}. If you didn't ask Klecx support for it, ignore this email: nothing changes until the link is used."
+      }
+    },
     "monitoringAlert": {
       "subject": "{critical, plural, =0 {Klecx: {count, plural, one {# alert} other {# alerts}}} other {Klecx: {count, plural, one {# alert} other {# alerts}} ({critical} critical)}}",
       "heading": "Monitoring alert",
@@ -2512,6 +2547,8 @@
       "SIGNUPS_PAUSED": "New sign-ups are paused for now. Please try again later.",
       "invalid_cursor": "This page of results is no longer available. Start again from the first page.",
       "ip_reveal_not_approved": "Seeing sign-in IP addresses needs an approved request for this person.",
+      "email_in_use": "Another account already uses this email address.",
+      "email_failed": "The email couldn't be sent. Nothing was changed; try again.",
       "account_deleted": "This account is deleted.",
       "invalid_username": "This username isn't allowed.",
       "same_username": "That is already the username.",

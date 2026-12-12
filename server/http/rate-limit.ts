@@ -16,6 +16,7 @@ export const policies = {
   "auth:2fa":     { n: 10,  window: "10 m" as Duration }, // key: ip (two-factor codes; the plugin also limits each challenge)
   "api:default":  { n: 120, window: "1 m"  as Duration }, // key: userId
   "admin:default": { n: 300, window: "1 m" as Duration }, // key: backoffice admin id (Backoffice Step 2.1)
+  "admin:recovery": { n: 10, window: "1 h" as Duration }, // key: target userId (Backoffice Step 4.3, access recovery)
   "gen:start":    { n: 20,  window: "1 m"  as Duration }, // key: userId (plan caps are in Step 8.1)
   "upload":       { n: 30,  window: "10 m" as Duration }, // key: userId
   "share:create": { n: 20,  window: "1 h"  as Duration },
