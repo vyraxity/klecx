@@ -21,6 +21,8 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/users/search", permission: "users.read" },
   // Backoffice Step 4.2 (before `users/:id` for the same reason).
   { method: "GET", path: "/api/v1/admin/users/reserved-username-conflicts", permission: "users.read" },
+  // Backoffice Step 4.4 (before `users/:id` for the same reason).
+  { method: "GET", path: "/api/v1/admin/users/purged", permission: "users.read" },
   { method: "GET", path: "/api/v1/admin/users/:id", permission: "users.read" },
   { method: "GET", path: "/api/v1/admin/users/:id/audit", permission: "users.read" },
   { method: "GET", path: "/api/v1/admin/users/:id/sign-in-ips", permission: "users.ip.request" },
@@ -34,6 +36,12 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   // Backoffice Step 4.2.
   { method: "POST", path: "/api/v1/admin/users/:id/revoke-sessions", permission: "users.security" },
   { method: "POST", path: "/api/v1/admin/users/:id/rename-username", permission: "users.profile" },
+  // Backoffice Step 4.4.
+  { method: "GET", path: "/api/v1/admin/deletions", permission: "users.deletion" },
+  { method: "POST", path: "/api/v1/admin/users/:id/restore", permission: "users.deletion" },
+  { method: "GET", path: "/api/v1/admin/users/:id/exports", permission: "exports.manage" },
+  { method: "POST", path: "/api/v1/admin/users/:id/exports/allow-extra", permission: "exports.manage" },
+  { method: "POST", path: "/api/v1/admin/exports/:id/rerun", permission: "exports.manage" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },

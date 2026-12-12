@@ -2515,7 +2515,11 @@
       "account_deleted": "Ce compte est supprimé.",
       "invalid_username": "Ce nom d'utilisateur n'est pas autorisé.",
       "same_username": "C'est déjà le nom d'utilisateur.",
-      "identity_check_required": "Indiquez comment l'identité de la personne a été vérifiée."
+      "identity_check_required": "Indiquez comment l'identité de la personne a été vérifiée.",
+      "account_purged": "Ce compte a déjà été effacé.",
+      "purge_started": "L'effacement de ce compte a commencé : il ne peut plus être restauré.",
+      "restore_window_over": "Le délai de restauration de ce compte est passé.",
+      "export_not_failed": "Seul un export qui a échoué peut être relancé."
     }
   },
   "Gates": {

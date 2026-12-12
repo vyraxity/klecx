@@ -90,3 +90,22 @@ export const adminResetTwoFactorSchema = z.object({ identityCheck: identityCheck
 
 /** Backoffice Step 4.2: `POST /api/v1/admin/users/:id/rename-username`. */
 export const adminRenameUsernameSchema = z.object({ username: z.string().trim().min(1).max(64) }).strict();
+
+/** Backoffice Step 4.4: `POST /api/v1/admin/users/:id/restore`. */
+export const adminRestoreAccountSchema = z.object({ identityCheck: identityCheckSchema }).strict();
+
+/** Backoffice Step 4.4: `GET /api/v1/admin/deletions`. */
+export const adminDeletionsQuerySchema = z
+  .object({
+    status: z.enum(["pending", "purged", "failed"]).optional(),
+    cursor: z.string().max(128).optional(),
+  })
+  .strict();
+
+/** Backoffice Step 4.4: `GET /api/v1/admin/users/purged`. */
+export const adminPurgedUsersQuerySchema = z
+  .object({
+    since: z.string().datetime({ offset: true }),
+    cursor: z.string().max(128).optional(),
+  })
+  .strict();
