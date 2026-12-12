@@ -14,6 +14,7 @@ import { notify } from "@/server/services/notify";
 import { sendEmail } from "@/server/email/send";
 import { getSiteConfig } from "@/server/config/site";
 import { getStorageProvider, type StorageResourceType } from "@/server/storage";
+import type { Prisma } from "@/server/db/generated/client";
 
 /**
  * Step 9.5: account deletion (owner's decisions, 2026-11-23).
@@ -266,16 +267,35 @@ export async function requestAccountDeletion(
 export async function restoreAccount(token: string): Promise<{ restored: true }> {
   const trimmed = token.trim();
   const deletion = trimmed
-    ? await db.accountDeletion.findUnique({
-        where: { restoreTokenHash: hashToken(trimmed) },
-        select: { id: true, userId: true, purgeAfter: true, purgedAt: true, user: { select: { email: true, deletedAt: true } } },
-      })
+    ? await db.accountDeletion.findUnique({ where: { restoreTokenHash: hashToken(trimmed) }, select: { userId: true } })
     : null;
-  if (!deletion || deletion.purgedAt || deletion.purgeAfter <= new Date() || !deletion.user.deletedAt) {
+  if (!deletion) {
     throw new ApiError(410, "restore_link_invalid", "This restore link has expired or was already used");
   }
+  const restored = await restoreDeletedAccount(deletion.userId, { action: "ACCOUNT_DELETION_CANCELLED" });
+  if (!restored) throw new ApiError(410, "restore_link_invalid", "This restore link has expired or was already used");
+  return { restored: true };
+}
+
+/**
+ * What the restore link does, by user id (Backoffice Step 4.4: also an admin's
+ * restore). Returns false when there is nothing to restore: no deletion, already
+ * erased, past the erase date, or the account isn't deleted. `audit` is the
+ * `audit_logs` row written in the same transaction.
+ */
+export async function restoreDeletedAccount(
+  userId: string,
+  audit: { action: string; data?: Prisma.AuditLogUncheckedCreateInput }
+): Promise<boolean> {
+  const deletion = await db.accountDeletion.findUnique({
+    where: { userId },
+    select: { id: true, purgeAfter: true, purgedAt: true, lastAttemptAt: true, user: { select: { email: true, deletedAt: true } } },
+  });
+  // An erase that started and failed may already have removed files: never restore a half-erased account.
+  if (!deletion || deletion.purgedAt || deletion.lastAttemptAt || deletion.purgeAfter <= new Date() || !deletion.user.deletedAt) {
+    return false;
+  }
   const deletedAt = deletion.user.deletedAt;
-  const userId = deletion.userId;
 
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { deletedAt: null } });
@@ -286,13 +306,13 @@ export async function restoreAccount(token: string): Promise<{ restored: true }>
     await tx.workspaceMember.updateMany({ where, data: unsuspend });
     await tx.projectMember.updateMany({ where, data: unsuspend });
     await tx.accountDeletion.delete({ where: { id: deletion.id } });
-    await tx.auditLog.create({ data: { userId, action: "ACCOUNT_DELETION_CANCELLED" } });
+    await tx.auditLog.create({ data: audit.data ?? { userId, action: audit.action } });
   });
 
   await sendEmail("account-restored", deletion.user.email, {}, { locale: await emailLocale(userId) }).catch(
     () => undefined
   );
-  return { restored: true };
+  return true;
 }
 
 async function deleteStored(
@@ -375,6 +395,7 @@ export async function purgeDeletedAccount(
     await tx.ownershipTransfer.deleteMany({ where: { OR: [{ fromUserId: userId }, { toUserId: userId }] } });
     await tx.memberLimitGrace.deleteMany({ where: { ownerId: userId } });
     await tx.dataExport.deleteMany({ where: { userId } });
+    await tx.dataExportAllowance.deleteMany({ where: { userId } });
     await tx.userPreference.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
     await tx.account.deleteMany({ where: { userId } });
@@ -399,7 +420,7 @@ export async function purgeDeletedAccount(
         suspendedReason: null,
       },
     });
-    await tx.accountDeletion.update({ where: { id: deletion.id }, data: { purgedAt: now, restoreTokenHash: `purged:${deletion.id}` } });
+    await tx.accountDeletion.update({ where: { id: deletion.id }, data: { purgedAt: now, restoreTokenHash: `purged:${deletion.id}`, lastErrorCode: null, lastAttemptAt: now } });
     await tx.auditLog.create({ data: { userId, action: "ACCOUNT_PURGED" } });
   });
   return { purged: true };
@@ -421,15 +442,41 @@ export async function purgeDueAccounts(now: Date = new Date(), limit = 20): Prom
     } catch (err) {
       failed++;
       log.error({ err: errInfo(err), userId: d.userId }, "[account-deletion] purge failed");
+      await recordPurgeFailure(d.userId, err);
     }
   }
   return { purged, failed };
 }
 
+/**
+ * Backoffice Step 4.4: keeps the failed erase's error code (never the message)
+ * so the Deletions page can list it. The next successful erase clears it.
+ */
+export function purgeErrorCode(err: unknown): string {
+  if (err instanceof ApiError) return err.code;
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Za-z0-9_.:-]{1,64}$/.test(code)) return code;
+  const name = (err as { name?: unknown } | null)?.name;
+  return typeof name === "string" && /^[A-Za-z0-9_]{1,64}$/.test(name) ? name : "purge_failed";
+}
+
+async function recordPurgeFailure(userId: string, err: unknown) {
+  await db.accountDeletion
+    .updateMany({ where: { userId, purgedAt: null }, data: { lastErrorCode: purgeErrorCode(err), lastAttemptAt: new Date() } })
+    .catch(() => undefined);
+}
+
 /** Admins (support, a verified erasure request): erase now; only for an account already deleted. */
 export async function adminPurgeDeletedAccount(caller: AdminCaller, userId: string, force: boolean) {
   const admin = requireAdminPermission(caller, "users.erase");
-  const result = await purgeDeletedAccount(userId, { force });
+  let result: { purged: boolean };
+  try {
+    result = await purgeDeletedAccount(userId, { force });
+  } catch (err) {
+    // A refusal (not deleted, not due) isn't a failed erase.
+    if (!(err instanceof ApiError)) await recordPurgeFailure(userId, err);
+    throw err;
+  }
   await db.auditLog.create({ data: adminAuditData(admin, "ADMIN_PURGE_DELETED_ACCOUNT", userId, { force }) });
   return result;
 }

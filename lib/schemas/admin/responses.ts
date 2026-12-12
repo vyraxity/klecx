@@ -37,6 +37,48 @@ export const adminReservedUsernameConflictsDto = z.object({
   items: z.array(z.object({ id: z.string(), username: z.string().nullable(), reservedName: z.string(), createdAt: iso })),
 });
 
+/** Backoffice Step 4.4: account deletions (ids, dates and an error code only). */
+export const adminDeletionStatus = z.enum(["pending", "purged", "failed"]);
+export const adminDeletionDto = z.object({
+  userId: z.string(),
+  status: adminDeletionStatus,
+  requestedAt: iso,
+  purgeAfter: iso,
+  purgedAt: iso.nullable(),
+  lastErrorCode: z.string().nullable(),
+  lastAttemptAt: iso.nullable(),
+});
+export const adminDeletionListDto = z.object({ items: z.array(adminDeletionDto), nextCursor: z.string().nullable() });
+
+/** Backoffice Step 4.4: an admin restored a deleted account. */
+export const adminRestoreAccountDto = z.object({ restored: z.literal(true) });
+
+/** Backoffice Step 4.4: accounts erased since a time (for the backoffice's note clean-up). */
+export const adminPurgedUsersDto = z.object({
+  items: z.array(z.object({ id: z.string(), purgedAt: iso })),
+  nextCursor: z.string().nullable(),
+});
+
+/** Backoffice Step 4.4: a person's data exports (no file links, no file names). */
+export const adminDataExportDto = z.object({
+  id: z.string(),
+  status: z.enum(["PENDING", "READY", "FAILED", "EXPIRED"]),
+  bytes: z.number().nullable(),
+  filesIncluded: z.number(),
+  filesSkipped: z.number(),
+  errorCode: z.string().nullable(),
+  createdAt: iso,
+  finishedAt: iso.nullable(),
+  expiresAt: iso.nullable(),
+});
+export const adminUserExportsDto = z.object({
+  exports: z.array(adminDataExportDto),
+  nextAllowedAt: iso.nullable(),
+  extraAllowed: z.boolean(),
+});
+export const adminRerunExportDto = z.object({ export: adminDataExportDto });
+export const adminAllowExtraExportDto = z.object({ extraAllowed: z.literal(true) });
+
 export const adminFeatureStateDto = z.object({
   key: z.string(),
   enabled: z.boolean(),

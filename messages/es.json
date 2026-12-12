@@ -2515,7 +2515,11 @@
       "account_deleted": "Esta cuenta está eliminada.",
       "invalid_username": "Este nombre de usuario no está permitido.",
       "same_username": "Ese ya es el nombre de usuario.",
-      "identity_check_required": "Indica cómo se verificó la identidad de la persona."
+      "identity_check_required": "Indica cómo se verificó la identidad de la persona.",
+      "account_purged": "Esta cuenta ya se borró.",
+      "purge_started": "Se empezó a borrar esta cuenta, así que no se puede restaurar.",
+      "restore_window_over": "El plazo para restaurar esta cuenta ha terminado.",
+      "export_not_failed": "Solo se puede volver a generar una exportación que falló."
     }
   },
   "Gates": {

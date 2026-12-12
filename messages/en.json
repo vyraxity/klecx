@@ -2515,7 +2515,11 @@
       "account_deleted": "This account is deleted.",
       "invalid_username": "This username isn't allowed.",
       "same_username": "That is already the username.",
-      "identity_check_required": "Say how the person's identity was verified."
+      "identity_check_required": "Say how the person's identity was verified.",
+      "account_purged": "This account was already erased.",
+      "purge_started": "An erase of this account was started, so it can't be restored.",
+      "restore_window_over": "The restore period for this account is over.",
+      "export_not_failed": "Only a failed export can be run again."
     }
   },
   "Gates": {
