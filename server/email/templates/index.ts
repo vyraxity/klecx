@@ -9,6 +9,7 @@ export * from "./new-sign-in";
 export * from "./password-changed";
 export * from "./password-set-code";
 export * from "./two-factor-changed";
+export * from "./account-recovery";
 export * from "./monitoring-alert";
 export * from "./change-email";
 export * from "./share-created";

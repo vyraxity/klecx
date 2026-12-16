@@ -20,6 +20,7 @@ import { renderNewSignIn } from "./templates/new-sign-in";
 import { renderPasswordChanged } from "./templates/password-changed";
 import { renderPasswordSetCode } from "./templates/password-set-code";
 import { renderTwoFactorChanged } from "./templates/two-factor-changed";
+import { renderAccountRecovery } from "./templates/account-recovery";
 import { renderMonitoringAlert } from "./templates/monitoring-alert";
 import { renderChangeEmailConfirm, renderChangeEmailVerify } from "./templates/change-email";
 import { renderShareCreated } from "./templates/share-created";
@@ -127,6 +128,8 @@ export async function renderEmail<T extends EmailTemplateName>(
       return renderMonitoringAlert(data as EmailTemplateMap["monitoring-alert"], t, to);
     case "two-factor-changed":
       return renderTwoFactorChanged(data as EmailTemplateMap["two-factor-changed"], t, to);
+    case "account-recovery":
+      return renderAccountRecovery(data as EmailTemplateMap["account-recovery"], t, to);
     case "password-set-code":
       return renderPasswordSetCode(data as EmailTemplateMap["password-set-code"], t, to);
     case "password-changed":

@@ -117,6 +117,7 @@ describe("Step F0.2 — Site configuration: emails, company identity, links from
         minutes: 10,
       },
       "two-factor-changed": { kind: "enabled", time: "2026-11-23 10:00 UTC" },
+      "account-recovery": { kind: "passwordLink", time: "2026-12-12 10:00 UTC", url: "https://example.com/api/auth/reset-password/tok", hours: 1 },
       "monitoring-alert": { alerts: [{ kind: "providerErrors", severity: "critical", values: { failed: 4, total: 12, rate: 33 } }], time: "Tue, 24 Nov 2026 09:00:00 GMT" },
       "change-email-confirm": {
         url: "https://app.example.test/api/auth/verify-email?token=c1",

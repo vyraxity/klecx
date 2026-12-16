@@ -992,6 +992,41 @@
         "body": "À votre demande, le support Klecx a retiré la connexion en deux étapes de votre compte le {time}. Vous pouvez la réactiver dans vos paramètres de sécurité."
       }
     },
+    "accountRecovery": {
+      "greeting": "Bonjour,",
+      "disclaimer": "Si vous n'avez pas fait cette demande au support Klecx, répondez à cet e-mail ou contactez le support immédiatement.",
+      "emailChangedOld": {
+        "subject": "L'adresse e-mail de votre compte Klecx a été modifiée",
+        "heading": "Adresse e-mail modifiée",
+        "body": "À votre demande, le support Klecx a remplacé l'adresse e-mail de votre compte Klecx par {newEmail} le {time}. Vous avez été déconnecté de tous vos appareils et cette adresse ne permet plus de vous connecter.",
+        "button": "Voir les paramètres de sécurité"
+      },
+      "emailChangedNew": {
+        "subject": "Cette adresse est désormais celle de votre compte Klecx",
+        "heading": "Votre nouvelle adresse de connexion",
+        "body": "À votre demande, le support Klecx a fait de cette adresse l'adresse e-mail de votre compte Klecx le {time}. Vous avez été déconnecté de tous vos appareils : reconnectez-vous avec cette adresse.",
+        "button": "Se connecter"
+      },
+      "methodRemoved": {
+        "subject": "Une méthode de connexion a été retirée de votre compte Klecx",
+        "heading": "Méthode de connexion retirée",
+        "body": "À votre demande, le support Klecx a retiré la connexion avec {providerName} de votre compte Klecx le {time}. Vous avez été déconnecté de tous vos appareils.",
+        "button": "Voir les paramètres de sécurité"
+      },
+      "passwordRemoved": {
+        "subject": "Le mot de passe de votre compte Klecx a été retiré",
+        "heading": "Mot de passe retiré",
+        "body": "À votre demande, le support Klecx a retiré le mot de passe de votre compte Klecx le {time}. Vous avez été déconnecté de tous vos appareils.",
+        "button": "Voir les paramètres de sécurité"
+      },
+      "passwordLink": {
+        "subject": "Créez un mot de passe pour votre compte Klecx",
+        "heading": "Créez un mot de passe",
+        "body": "À votre demande, le support Klecx vous a envoyé ce lien pour créer un mot de passe pour votre compte Klecx. Choisissez un nouveau mot de passe avec le bouton ci-dessous, puis connectez-vous avec votre adresse e-mail et ce mot de passe.",
+        "button": "Créer un mot de passe",
+        "disclaimer": "Ce lien expire dans {hours, plural, one {# heure} other {# heures}}. Si vous ne l'avez pas demandé au support Klecx, ignorez cet e-mail : rien ne change tant que le lien n'est pas utilisé."
+      }
+    },
     "monitoringAlert": {
       "subject": "{critical, plural, =0 {Klecx : {count, plural, one {# alerte} other {# alertes}}} other {Klecx : {count, plural, one {# alerte} other {# alertes}} ({critical} critiques)}}",
       "heading": "Alerte de surveillance",
@@ -2512,6 +2547,8 @@
       "SIGNUPS_PAUSED": "Les nouvelles inscriptions sont en pause pour le moment. Veuillez réessayer plus tard.",
       "invalid_cursor": "Cette page de résultats n'est plus disponible. Recommencez depuis la première page.",
       "ip_reveal_not_approved": "Voir les adresses IP de connexion nécessite une demande approuvée pour cette personne.",
+      "email_in_use": "Un autre compte utilise déjà cette adresse e-mail.",
+      "email_failed": "L'e-mail n'a pas pu être envoyé. Rien n'a été modifié ; réessayez.",
       "account_deleted": "Ce compte est supprimé.",
       "invalid_username": "Ce nom d'utilisateur n'est pas autorisé.",
       "same_username": "C'est déjà le nom d'utilisateur.",
