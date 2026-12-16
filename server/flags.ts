@@ -163,6 +163,13 @@ async function readFeatureStates(): Promise<AdminFeatureState[]> {
 }
 
 /**
+ * Prisma's default 2 s wait for a connection is too short on a cold serverless start
+ * (an admin's switch change failed on preview with P2028 "Unable to start a transaction
+ * in the given time", 2026-12-16). Same values as `server/services/credits.ts`.
+ */
+const SWITCH_TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 };
+
+/**
  * Admins: pause (`enabled: false`) or resume (`enabled: true`) a feature at runtime;
  * for a feature that is off by default (image generation), `enabled: true` turns it on
  * and `enabled: false` turns it back off. A row is kept only while the state differs
@@ -179,7 +186,10 @@ export async function setFeatureFlag(
   const reason = input.reason?.trim() || null;
   const audit = adminAuditData(admin, input.enabled ? "FEATURE_RESUMED" : "FEATURE_PAUSED", key, reason ? { reason } : undefined);
   if (input.enabled === featureDefault(key)) {
-    await db.$transaction([db.featureFlag.deleteMany({ where: { key } }), db.auditLog.create({ data: audit })]);
+    await db.$transaction(
+      [db.featureFlag.deleteMany({ where: { key } }), db.auditLog.create({ data: audit })],
+      SWITCH_TX_OPTIONS
+    );
   } else {
     const by = {
       enabled: input.enabled,
@@ -190,7 +200,7 @@ export async function setFeatureFlag(
     await db.$transaction([
       db.featureFlag.upsert({ where: { key }, create: { key, ...by }, update: by }),
       db.auditLog.create({ data: audit }),
-    ]);
+    ], SWITCH_TX_OPTIONS);
   }
   log.warn(
     { feature: key, enabled: input.enabled, adminId: admin.adminId ?? `dev:${admin.userId}` },
