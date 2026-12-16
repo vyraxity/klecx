@@ -89,6 +89,7 @@ model User {
   documentRevisionsEdited DocumentRevision[]
   dataExports             DataExport[]
   accountDeletion         AccountDeletion?
+  dataExportAllowance     DataExportAllowance?
 
   @@map("users")
 }
@@ -1180,6 +1181,19 @@ model DataExport {
   @@map("data_exports")
 }
 
+/// Backoffice Step 4.4: an admin let this person request one more data export
+/// inside the 24-hour limit. Spent (deleted) by the next request that needs it.
+model DataExportAllowance {
+  userId    String   @id @map("user_id")
+  grantedAt DateTime @default(now()) @map("granted_at")
+  /// The backoffice admin's id (not a Klecx user; no foreign key).
+  adminId   String?  @map("admin_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("data_export_allowances")
+}
+
 /// Step 9.5: an account deletion. `User.deletedAt` blocks sign-in at once;
 /// the account can be restored with the emailed link until `purgeAfter`
 /// (30 days), then its content is erased and the user row anonymized
@@ -1192,10 +1206,15 @@ model AccountDeletion {
   /// sha256 of the restore link's token (the token itself is only in the email).
   restoreTokenHash String    @unique @map("restore_token_hash")
   purgedAt         DateTime? @map("purged_at")
+  /// Backoffice Step 4.4: the last erase attempt that failed (error code only;
+  /// cleared when the erase succeeds). Set by the daily job and by admins' erase.
+  lastErrorCode    String?   @map("last_error_code")
+  lastAttemptAt    DateTime? @map("last_attempt_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([purgeAfter, purgedAt])
+  @@index([purgedAt])
   @@map("account_deletions")
 }
 

@@ -207,6 +207,14 @@ beforeAll(async () => {
       metadata: { reason: "privacy test", backofficeRequestId: `req_priv_${sfx}` },
     },
   });
+  // Step 4.4: an erased-account row (the user itself isn't deleted: only the
+  // lists need a row) and an export with a stored file whose name must not leave.
+  await db.accountDeletion.create({
+    data: { userId, purgeAfter: new Date(), purgedAt: new Date(), restoreTokenHash: `privacy:${userId}`, lastErrorCode: null },
+  });
+  await db.dataExport.create({
+    data: { userId, status: "READY", storageId: `klecx/exports/${userId}/secret-file`, bytes: 10, finishedAt: new Date(), expiresAt: new Date(Date.now() + 3_600_000) },
+  });
   await db.monitoringAlert.upsert({
     where: { key: `privacy_${sfx}` },
     create: {
@@ -261,6 +269,7 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
     async (label, r) => {
       let urlPath = r.path.replace(":id", userId).replace(":key", "ai");
       if (r.path.endsWith("/users/search")) urlPath += `?q=${userId}`;
+      if (r.path.endsWith("/users/purged")) urlPath += "?since=2000-01-01T00:00:00.000Z";
       const token = await signTestAdminToken({
         key,
         audience: AUDIENCE,

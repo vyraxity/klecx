@@ -211,6 +211,11 @@ const ROWS: Row[] = [
   { route: "admin/users/[id]/reset-two-factor", method: "POST", params: () => ({ id: A.id }), body: () => ({ identityCheck: "testing identity" }), expect: [403] },
   { route: "admin/users/[id]/revoke-sessions", method: "POST", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/users/[id]/rename-username", method: "POST", params: () => ({ id: A.id }), body: () => ({ username: "renamed_user" }), expect: [403] },
+  { route: "admin/users/[id]/restore", method: "POST", params: () => ({ id: A.id }), body: () => ({ identityCheck: "testing identity" }), expect: [403] },
+  { route: "admin/users/[id]/exports", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/exports/allow-extra", method: "POST", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/exports/[id]/rerun", method: "POST", params: () => ({ id: "export-of-a" }), expect: [403] },
+
   { route: "admin/users/[id]/change-email", method: "POST", params: () => ({ id: A.id }), body: () => ({ newEmail: "x@example.com", identityCheck: "testing identity" }), expect: [403] },
   { route: "admin/users/[id]/send-password-link", method: "POST", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/users/[id]/sign-in-methods/[provider]", method: "DELETE", params: () => ({ id: A.id, provider: "google" }), body: () => ({ identityCheck: "testing identity" }), expect: [403] },

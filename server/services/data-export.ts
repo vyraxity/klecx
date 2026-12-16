@@ -67,7 +67,7 @@ export interface DataExportOverview {
   nextAllowedAt: string | null;
 }
 
-function toDto(e: {
+export function toDataExportDto(e: {
   id: string;
   status: "PENDING" | "READY" | "FAILED";
   createdAt: Date;
@@ -106,7 +106,7 @@ async function cleanUpExpired(userId: string, now: Date) {
   }
 }
 
-async function nextAllowedAt(userId: string, now: Date): Promise<Date | null> {
+export async function nextAllowedAt(userId: string, now: Date): Promise<Date | null> {
   const recent = await db.dataExport.findFirst({
     where: {
       userId,
@@ -130,19 +130,28 @@ export async function getDataExports(userId: string, now: Date = new Date()): Pr
     take: 5,
   });
   const next = await nextAllowedAt(userId, now);
-  return { exports: rows.map((r) => toDto(r, now)), nextAllowedAt: next?.toISOString() ?? null };
+  return { exports: rows.map((r) => toDataExportDto(r, now)), nextAllowedAt: next?.toISOString() ?? null };
 }
 
-/** Starts an export (one per 24 hours; a failed one doesn't count). The caller builds it in the background. */
+/**
+ * Starts an export (one per 24 hours; a failed one doesn't count). The caller
+ * builds it in the background. Backoffice Step 4.4: an admin's "allow one
+ * more" (`DataExportAllowance`) lets one request through inside the limit; it
+ * is spent by that request.
+ */
 export async function requestDataExport(actor: Actor, now: Date = new Date()): Promise<DataExportDto> {
   const next = await nextAllowedAt(actor.userId, now);
-  if (next && next > now) {
+  const allowed =
+    next && next > now
+      ? (await db.dataExportAllowance.deleteMany({ where: { userId: actor.userId } })).count > 0
+      : false;
+  if (next && next > now && !allowed) {
     throw new ApiError(429, "export_limit", "You can request one export per day", {
       nextAllowedAt: next.toISOString(),
     });
   }
   const row = await db.dataExport.create({ data: { userId: actor.userId } });
-  return toDto(row, now);
+  return toDataExportDto(row, now);
 }
 
 /** The language the person chose for the app (used for the export's texts and email). */
