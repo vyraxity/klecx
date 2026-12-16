@@ -10,6 +10,8 @@ import {
   type PlanLimits,
 } from "@/server/billing/plans";
 import { INTERNAL_MODEL_KEYS, MODELS, PLAN_RANKS, type ModelKey } from "@/server/ai/registry";
+import { featureDefault } from "@/lib/features/flags";
+import { isFeatureOn } from "@/server/flags";
 import {
   entitlementsForPlan as sharedEntitlementsForPlan,
   type EntitlementFeatures,
@@ -82,9 +84,12 @@ export function resolveSubscriptionPlan(
  * Pure computation of entitlements for a given plan key.
  * Used by tests, server enforcement, and the pricing page.
  */
-export function entitlementsForPlan(plan: PlanKey): Entitlements {
+export function entitlementsForPlan(
+  plan: PlanKey,
+  imagesOn: boolean = featureDefault("imageGeneration")
+): Entitlements {
   const normalizedPlan: PlanKey = plan in PLANS ? plan : "FREE";
-  const base = sharedEntitlementsForPlan(normalizedPlan);
+  const base = sharedEntitlementsForPlan(normalizedPlan, imagesOn);
   const planRank = PLAN_RANKS[normalizedPlan] ?? 0;
 
   const allowedModels = (Object.keys(MODELS) as ModelKey[]).filter(
@@ -130,10 +135,11 @@ const getEntitlementsCached = reactCache(
     userId: string,
     override: PlanKey | undefined,
     nodeEnv: string,
-    rawDevDefaultPlan: string | undefined
+    rawDevDefaultPlan: string | undefined,
+    imagesOn: boolean
   ): Promise<Entitlements> => {
     if (override && override in PLANS) {
-      return entitlementsForPlan(override);
+      return entitlementsForPlan(override, imagesOn);
     }
     const sub = await db.subscription.findUnique({
       where: { userId },
@@ -146,10 +152,10 @@ const getEntitlementsCached = reactCache(
       },
     });
     if (!sub) {
-      return entitlementsForPlan(fallbackPlan(nodeEnv, rawDevDefaultPlan));
+      return entitlementsForPlan(fallbackPlan(nodeEnv, rawDevDefaultPlan), imagesOn);
     }
     const { plan, generationBlocked } = resolveSubscriptionPlan(sub);
-    return { ...entitlementsForPlan(plan), generationBlocked };
+    return { ...entitlementsForPlan(plan, imagesOn), generationBlocked };
   }
 );
 
@@ -168,5 +174,7 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
       ? process.env.DEV_DEFAULT_PLAN || undefined
       : env.DEV_DEFAULT_PLAN;
 
-  return getEntitlementsCached(userId, override, nodeEnv, rawDevDefaultPlan);
+  // The `imageGeneration` feature switch (off by default) decides the image model and feature.
+  const imagesOn = await isFeatureOn("imageGeneration");
+  return getEntitlementsCached(userId, override, nodeEnv, rawDevDefaultPlan, imagesOn);
 }

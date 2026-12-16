@@ -23,7 +23,6 @@ import {
   Square,
 } from "lucide-react";
 import { toast } from "sonner";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
 import { cn } from "@/lib/utils";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
 import { useUiStore } from "@/lib/stores/ui";
@@ -166,8 +165,8 @@ export function Composer({
   const { entitlements, isSuccess: entitlementsLoaded } = useEntitlements();
   // Step 10.6: an admin can pause AI calls (or voice input) without a redeploy.
   const features = useFeatureFlags();
-  // Text-only launch: no image mode while image generation is switched off.
-  const imagesOn = isImageGenerationEnabled();
+  // Text-only launch: no image mode while the `imageGeneration` switch is off (its default).
+  const imagesOn = features.imageGeneration;
   // Only treat images and models as locked once the real entitlements have
   // loaded (the hook falls back to Free meanwhile). The server re-checks.
   const imageGateReason = entitlementsLoaded ? getGateReason(entitlements, "images") : null;

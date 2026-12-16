@@ -1,4 +1,4 @@
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { featureDefault } from "@/lib/features/flags";
 
 /**
  * The questions on the pricing page's FAQ, in display order. The visible FAQ
@@ -23,9 +23,13 @@ export type FaqKey = (typeof FAQ_KEYS)[number];
 const BILLING_ANSWERS: ReadonlySet<FaqKey> = new Set(["cancel", "refund"]);
 
 /** Message key (under `Marketing.faq`) of the answer shown for `key`. */
-export function faqAnswerKey(key: FaqKey, billingEnabled: boolean): string {
+export function faqAnswerKey(
+  key: FaqKey,
+  billingEnabled: boolean,
+  imagesOn: boolean = featureDefault("imageGeneration")
+): string {
   if (!billingEnabled && BILLING_ANSWERS.has(key)) return `items.${key}.aLaunchingSoon`;
   // Text-only launch: the credit answer doesn't mention images while they're off.
-  if (key === "creditDef" && !isImageGenerationEnabled()) return `items.${key}.aTextOnly`;
+  if (key === "creditDef" && !imagesOn) return `items.${key}.aTextOnly`;
   return `items.${key}.a`;
 }

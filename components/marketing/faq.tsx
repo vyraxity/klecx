@@ -6,11 +6,13 @@ import { ChevronDown, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { FAQ_KEYS, faqAnswerKey } from "@/lib/marketing/faq";
+import { useFeatureFlags } from "@/lib/api/hooks/features";
 
 
 export function MarketingFAQ() {
   const t = useTranslations("Marketing.faq");
   const { billingEnabled } = useSiteConfig();
+  const imagesOn = useFeatureFlags().imageGeneration;
   const [openIndex, setOpenIndex] = React.useState<number | null>(0);
 
   const toggle = (idx: number) => {
@@ -63,7 +65,7 @@ export function MarketingFAQ() {
 
                 {isOpen && (
                   <div className="px-4 pb-5 sm:px-5 sm:pb-5 text-xs sm:text-sm text-fg-muted leading-relaxed border-t border-border/50 pt-3">
-                    {t(faqAnswerKey(key, billingEnabled))}
+                    {t(faqAnswerKey(key, billingEnabled, imagesOn))}
                     {key === "refund" && billingEnabled && (
                       <>
                         {" "}

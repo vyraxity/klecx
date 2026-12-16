@@ -1,5 +1,5 @@
 import { PLANS, type PlanKey, type PlanLimits } from "@/server/billing/plans";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { featureDefault } from "@/lib/features/flags";
 
 export type SharedModelKey =
   | "text-economy"
@@ -96,12 +96,15 @@ export type GateableFeature =
 
 /**
  * Pure, isomorphic computation of entitlements for a given plan key.
+ * `imagesOn` = the `imageGeneration` feature switch (default: its default, off).
  */
-export function entitlementsForPlan(plan: PlanKey): Entitlements {
+export function entitlementsForPlan(
+  plan: PlanKey,
+  imagesOn: boolean = featureDefault("imageGeneration")
+): Entitlements {
   const normalizedPlan: PlanKey = plan in PLANS ? plan : "FREE";
   const def = PLANS[normalizedPlan];
 
-  const imagesOn = isImageGenerationEnabled();
   const allowedModels = ALL_MODEL_KEYS.filter(
     (m) => def.models.includes(m) && (imagesOn || m !== "image-standard")
   );

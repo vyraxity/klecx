@@ -5,6 +5,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 import { getArticles, toMeta } from "@/lib/help/articles";
 import { HelpCenterView } from "@/components/help/help-center-view";
 import { helpCategoryParam, helpQueryParam } from "@/lib/help/shared";
+import { isFeatureOn } from "@/server/flags";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Help");
@@ -21,7 +22,7 @@ type HelpPageProps = {
 
 export default async function HelpPage({ searchParams }: HelpPageProps) {
   const locale = await getLocale();
-  const articles = getArticles(locale);
+  const articles = getArticles(locale, await isFeatureOn("imageGeneration"));
   const metaArticles = articles.map(toMeta);
 
   // `/help?q=…&category=…` (the not-found page's search form, the site's

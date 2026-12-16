@@ -253,7 +253,7 @@ describe("Step F5.9 — SEO files localized", () => {
     it("the visible FAQ renders exactly FAQ_KEYS (the list JSON-LD reads)", () => {
       const src = fs.readFileSync(path.join(process.cwd(), "components/marketing/faq.tsx"), "utf8");
       expect(src).toContain("FAQ_KEYS.map(");
-      expect(src).toContain("faqAnswerKey(key, billingEnabled)");
+      expect(src).toContain("faqAnswerKey(key, billingEnabled, imagesOn)");
     });
 
     it("JSON-LD can't be closed early by message text", () => {

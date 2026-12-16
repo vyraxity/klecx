@@ -41,7 +41,7 @@ import { Button } from "@/components/ui/button";
 import { useEntitlements } from "@/lib/api/hooks/entitlements";
 import { getGateReason } from "@/lib/entitlements/shared";
 import { Gated } from "@/components/ui/gated";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { useFeatureFlags } from "@/lib/api/hooks/features";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   PenLine,
@@ -82,15 +82,16 @@ export function StarterLibrary({ onUseTemplate }: StarterLibraryProps) {
   // Locked only once the real entitlements have loaded (the hook falls back
   // to Free meanwhile), as in the composer. The server re-checks.
   const { entitlements, isSuccess: entitlementsLoaded } = useEntitlements();
+  const imagesOn = useFeatureFlags().imageGeneration;
   const imageGateReason = entitlementsLoaded ? getGateReason(entitlements, "images") : null;
   const [activeCategory, setActiveCategory] =
     React.useState<TemplateCategory>("write");
 
   const filteredTemplates = React.useMemo(() => {
-    return visibleStarterTemplates(isImageGenerationEnabled()).filter(
+    return visibleStarterTemplates(imagesOn).filter(
       (t) => t.category === activeCategory
     );
-  }, [activeCategory]);
+  }, [activeCategory, imagesOn]);
 
   return (
     <section className="w-full space-y-4">
@@ -106,7 +107,7 @@ export function StarterLibrary({ onUseTemplate }: StarterLibraryProps) {
 
       {/* Category Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-        {visibleStarterCategories(isImageGenerationEnabled()).map((cat) => {
+        {visibleStarterCategories(imagesOn).map((cat) => {
           const Icon = ICON_MAP[cat.iconName] || Sparkles;
           const isActive = activeCategory === cat.id;
 

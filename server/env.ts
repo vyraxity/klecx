@@ -44,7 +44,7 @@ export const envSchema = z
     GEMINI_TEXT_MODEL: z.string().default("gemini-3.1-flash-lite"),
     GEMINI_TEXT_MODEL_ECONOMY: z.string().default("gemini-3.1-flash-lite"),
     GEMINI_TEXT_MODEL_STANDARD: z.string().default("gemini-3.8-flash"),
-    // Image generation is off at launch (NEXT_PUBLIC_IMAGE_GENERATION_ENABLED); same model as .env.example.
+    // Image generation is off until an admin turns on the `imageGeneration` feature switch; same model as .env.example.
     GEMINI_IMAGE_MODEL: z.string().default("gemini-nano-banana-2.1"),
     AI_TRANSCRIBE_MODEL: emptyToUndefined(z.string().optional()),
     /** Step 9.4: the natural-voice read-aloud model (text-to-speech). */

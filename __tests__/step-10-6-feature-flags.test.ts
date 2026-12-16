@@ -19,7 +19,7 @@ import {
   resetFeatureFlagCacheForTesting,
   setFeatureFlag,
 } from "@/server/flags";
-import { FEATURE_KEYS, type FeatureKey } from "@/lib/features/flags";
+import { FEATURE_KEYS, setFeatureDefaultsForTesting, type FeatureKey } from "@/lib/features/flags";
 import {
   createAndStreamGeneration,
   setCustomProvider,
@@ -31,7 +31,7 @@ import { createShareLink } from "@/server/services/share";
 import { transcribeAudio } from "@/server/services/transcription";
 import { startCheckout } from "@/server/services/billing";
 import { createAccountWithFreeGrant } from "@/server/services/credits";
-import { entitlementsForPlan } from "@/server/billing/entitlements";
+import { entitlementsForPlan, getEntitlements } from "@/server/billing/entitlements";
 import { setUserPlanOverride, clearUserPlanOverrides } from "@/server/billing/plans";
 import { ApiError } from "@/server/http/errors";
 import type { AiProvider, StreamEvent } from "@/server/ai";
@@ -144,9 +144,9 @@ describe("DISABLED_FEATURES (env)", () => {
 });
 
 describe("runtime pauses (admins)", () => {
-  it("every feature is on by default", async () => {
+  it("every feature is on by default (image generation: see below)", async () => {
     const states = await getFeatureStates();
-    for (const key of FEATURE_KEYS) expect(states[key]).toBe(true);
+    for (const key of FEATURE_KEYS) expect(states[key]).toBe(true); // jest.setup turns images on
   });
 
   it("pause and resume take effect at once on this instance and are audited", async () => {
@@ -187,6 +187,77 @@ describe("runtime pauses (admins)", () => {
     await expect(listFeatureFlags(owner)).rejects.toMatchObject({ status: 403 });
     await expect(setFeatureFlag(owner, "ai", { enabled: false })).rejects.toMatchObject({ status: 403 });
     expect(await db.featureFlag.count()).toBe(0);
+  });
+});
+
+describe("image generation: off until an admin turns it on (2026-12-16)", () => {
+  beforeEach(() => setFeatureDefaultsForTesting({ imageGeneration: false })); // production default
+  afterEach(() => setFeatureDefaultsForTesting({ imageGeneration: true })); // jest.setup default
+
+  it("is off with no row, and listed as off by default", async () => {
+    expect(await isFeatureOn("imageGeneration")).toBe(false);
+    expect((await getFeatureStates()).imageGeneration).toBe(false);
+    const list = await listFeatureFlags(admin);
+    expect(list.find((f) => f.key === "imageGeneration")).toEqual({
+      key: "imageGeneration",
+      enabled: false,
+      defaultEnabled: false,
+      disabledByEnv: false,
+      paused: null,
+      turnedOn: null,
+    });
+    expect(list.find((f) => f.key === "ai")).toMatchObject({ defaultEnabled: true, turnedOn: null });
+    expect((await getEntitlements(owner.userId)).features.images).toBe(false);
+  });
+
+  it("an admin turns it on (a row with enabled = true), audited, and entitlements follow", async () => {
+    const on = await setFeatureFlag(admin, "imageGeneration", { enabled: true, reason: "Creem approved" });
+    expect(on).toMatchObject({ enabled: true, defaultEnabled: false, paused: null });
+    expect(on.turnedOn).toMatchObject({ reason: "Creem approved", byUserId: admin.userId });
+    expect(await db.featureFlag.findUnique({ where: { key: "imageGeneration" } })).toMatchObject({ enabled: true });
+    expect(await isFeatureOn("imageGeneration")).toBe(true);
+    expect((await getFeatureStates()).imageGeneration).toBe(true);
+    const ent = await getEntitlements(owner.userId);
+    expect(ent.features.images).toBe(true);
+    expect(ent.models).toContain("image-standard");
+
+    const off = await setFeatureFlag(admin, "imageGeneration", { enabled: false });
+    expect(off).toMatchObject({ enabled: false, paused: null, turnedOn: null });
+    expect(await db.featureFlag.count({ where: { key: "imageGeneration" } })).toBe(0);
+    expect(await isFeatureOn("imageGeneration")).toBe(false);
+
+    const logs = await db.auditLog.findMany({
+      where: { userId: admin.userId, targetId: "imageGeneration" },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(logs.map((l) => l.action)).toEqual(["FEATURE_RESUMED", "FEATURE_PAUSED"]);
+  });
+
+  it("an image request is refused while off, before any credits", async () => {
+    const err = (await createAndStreamGeneration(owner, workspaceId, {
+      idempotencyKey: `ff_img_${Date.now()}`,
+      prompt: "A watercolor mountain",
+      modelKey: "image-standard",
+      kind: "IMAGE",
+    }).catch((e: unknown) => e)) as ApiError;
+    expect(err.status).toBe(403);
+    expect(err.code).toBe("image_generation_disabled");
+  });
+
+  it("DISABLED_FEATURES keeps it off even after an admin turned it on", async () => {
+    await setFeatureFlag(admin, "imageGeneration", { enabled: true });
+    (env.DISABLED_FEATURES as FeatureKey[]).push("imageGeneration");
+    expect(await isFeatureOn("imageGeneration")).toBe(false);
+    expect((await listFeatureFlags(admin)).find((f) => f.key === "imageGeneration")).toMatchObject({
+      enabled: false,
+      disabledByEnv: true,
+    });
+  });
+
+  it("rows from before the column existed are pauses (enabled defaults to false)", async () => {
+    await db.featureFlag.create({ data: { key: "webSearch", reason: "old row" } });
+    resetFeatureFlagCacheForTesting();
+    expect(await isFeatureOn("webSearch")).toBe(false);
   });
 });
 

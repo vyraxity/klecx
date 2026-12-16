@@ -11,12 +11,13 @@ import {
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { PLANS, getDailyCapForPlan } from "@/server/billing/plans";
 import { PLAN_ORDER } from "@/lib/entitlements/shared";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { useFeatureFlags } from "@/lib/api/hooks/features";
 
 export function PricingView() {
   const t = useTranslations("Marketing.pricingPage");
   const tc = useTranslations("Marketing.pricing.comparison");
   const { billingEnabled } = useSiteConfig();
+  const imagesOn = useFeatureFlags().imageGeneration;
   const format = useFormatter();
 
   return (
@@ -87,7 +88,7 @@ export function PricingView() {
                   <td className="p-4">{tc("economyStandard")}</td>
                   <td className="p-4">{tc("economyStandard")}</td>
                 </tr>
-                {isImageGenerationEnabled() && (
+                {imagesOn && (
                 <tr>
                   <td className="p-4 font-medium text-fg">{tc("imageSynthesis")}</td>
                   <td className="p-4 text-fg-subtle">{tc("no")}</td>

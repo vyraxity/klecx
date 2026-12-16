@@ -93,18 +93,23 @@ export const adminUserExportsDto = z.object({
 export const adminRerunExportDto = z.object({ export: adminDataExportDto });
 export const adminAllowExtraExportDto = z.object({ extraAllowed: z.literal(true) });
 
+const adminFeatureChangeDto = z
+  .object({
+    reason: z.string().nullable(),
+    since: iso,
+    byUserId: z.string().nullable(),
+    byAdminId: z.string().nullable(),
+  })
+  .nullable();
 export const adminFeatureStateDto = z.object({
   key: z.string(),
   enabled: z.boolean(),
+  /** 2026-12-16: false for a feature that is off until an admin turns it on (image generation). */
+  defaultEnabled: z.boolean(),
   disabledByEnv: z.boolean(),
-  paused: z
-    .object({
-      reason: z.string().nullable(),
-      since: iso,
-      byUserId: z.string().nullable(),
-      byAdminId: z.string().nullable(),
-    })
-    .nullable(),
+  paused: adminFeatureChangeDto,
+  /** 2026-12-16: an admin turned on a feature that is off by default. */
+  turnedOn: adminFeatureChangeDto,
 });
 export const adminFeatureListDto = z.array(adminFeatureStateDto);
 
