@@ -3,7 +3,7 @@
 import * as React from "react";
 import { QueryClient, QueryClientContext, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import { ALL_FEATURES_ON, type FeatureStates } from "@/lib/features/flags";
+import { defaultFeatureStates, type FeatureStates } from "@/lib/features/flags";
 
 export const FEATURES_QUERY_KEY = ["features"] as const;
 
@@ -15,15 +15,36 @@ function getDetachedClient(): QueryClient {
 }
 
 /**
+ * The server's feature states when the page was rendered (root layout). Used until
+ * `GET /api/v1/features` answers, and kept when the query cache is cleared (sign-out),
+ * so signed-out pages (pricing, FAQ) also know whether image generation is on.
+ */
+const ServerFeatureStatesContext = React.createContext<FeatureStates | null>(null);
+
+export function FeatureStatesProvider({
+  value,
+  children,
+}: {
+  value: FeatureStates;
+  children: React.ReactNode;
+}) {
+  return (
+    <ServerFeatureStatesContext.Provider value={value}>{children}</ServerFeatureStatesContext.Provider>
+  );
+}
+
+/**
  * Step 10.6: which features are on right now (`GET /api/v1/features`).
  *
  * Only the app shell's banner fetches (`{ fetch: true }`: every minute and when
  * the tab regains focus); every other control reads the same cache, so it
- * doesn't add requests. Everything counts as on until the first answer (the
- * server refuses a paused feature anyway).
+ * doesn't add requests. Until the first answer, the states the page was rendered
+ * with apply, else each feature's default (on, except image generation); the
+ * server refuses a paused feature anyway.
  */
 export function useFeatureFlags(options: { fetch?: boolean } = {}): FeatureStates {
   const contextClient = React.useContext(QueryClientContext);
+  const serverStates = React.useContext(ServerFeatureStatesContext);
   const shouldFetch = Boolean(options.fetch && contextClient);
   const { data } = useQuery(
     {
@@ -37,5 +58,5 @@ export function useFeatureFlags(options: { fetch?: boolean } = {}): FeatureState
     },
     contextClient ?? getDetachedClient()
   );
-  return { ...ALL_FEATURES_ON, ...(data ?? {}) };
+  return { ...defaultFeatureStates(), ...(serverStates ?? {}), ...(data ?? {}) };
 }

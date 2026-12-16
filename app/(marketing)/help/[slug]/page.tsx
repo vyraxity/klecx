@@ -9,6 +9,7 @@ import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 
 import type { Metadata } from "next";
+import { isFeatureOn } from "@/server/flags";
 
 interface HelpArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -17,7 +18,7 @@ interface HelpArticlePageProps {
 export async function generateMetadata({ params }: HelpArticlePageProps): Promise<Metadata> {
   const { slug } = await params;
   const locale = await getLocale();
-  const article = getArticle(locale, slug);
+  const article = getArticle(locale, slug, await isFeatureOn("imageGeneration"));
   const t = await getTranslations("Help");
 
   if (!article) return { title: t("articleNotFoundTitle"), robots: { index: false } };
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: HelpArticlePageProps): Promis
 export default async function HelpArticlePage({ params }: HelpArticlePageProps) {
   const { slug } = await params;
   const locale = await getLocale();
-  const article = getArticle(locale, slug);
+  const article = getArticle(locale, slug, await isFeatureOn("imageGeneration"));
 
   if (!article) {
     notFound();

@@ -9,6 +9,7 @@ import { MyTicketsCard } from "@/components/settings/support/my-tickets-card";
 import { DiagnosticsCard } from "@/components/settings/support/diagnostics-card";
 import { SettingsPageHeader, SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
+import { isFeatureOn } from "@/server/flags";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Settings.support");
@@ -22,7 +23,8 @@ export default async function SupportSettingsPage() {
   const actor = await requireActor();
   const t = await getTranslations("Settings.support");
   const locale = await getLocale();
-  const articles = HELP_SLUGS.map((slug) => getArticle(locale, slug)).filter(
+  const imagesOn = await isFeatureOn("imageGeneration");
+  const articles = HELP_SLUGS.map((slug) => getArticle(locale, slug, imagesOn)).filter(
     (a): a is NonNullable<typeof a> => a !== null
   );
 

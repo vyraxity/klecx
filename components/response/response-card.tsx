@@ -25,7 +25,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { useFeatureFlags } from "@/lib/api/hooks/features";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -345,7 +345,8 @@ export function ResponseCard({
       : t("modelStandard");
 
   // Text-only launch: an existing image answer can't be regenerated while image generation is off.
-  const canRegenerateKind = response.kind !== "IMAGE" || isImageGenerationEnabled();
+  const imagesOn = useFeatureFlags().imageGeneration;
+  const canRegenerateKind = response.kind !== "IMAGE" || imagesOn;
   const isImageResponse =
     response.kind === "IMAGE" ||
     (displayedContent.startsWith("http") &&

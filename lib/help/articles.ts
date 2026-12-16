@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { getSiteConfig } from "@/server/config/site";
 import { PLANS, getDailyCapForPlan, type PlanKey } from "@/server/billing/plans";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { featureDefault } from "@/lib/features/flags";
 import { GROUNDING_SURCHARGE_CREDITS, MODEL_CATALOG, minimumMessageCredits } from "@/lib/ai/model-catalog";
 import { MAX_WORKSPACE_DOCUMENTS } from "@/lib/documents/workspace-document-types";
 import {
@@ -83,7 +83,7 @@ export function applyBillingSections(raw: string, billingEnabled: boolean): stri
 
 /**
  * Text about image generation (text-only launch): `{{#images}}…{{/images}}` is kept
- * only while image generation is on (`isImageGenerationEnabled()`). Works inline
+ * only while image generation is on (the `imageGeneration` feature switch). Works inline
  * (inside a sentence or a table row) and around whole lines.
  */
 export function applyImageSections(raw: string, imagesEnabled: boolean): string {
@@ -94,10 +94,14 @@ export function applyImageSections(raw: string, imagesEnabled: boolean): string 
   );
 }
 
-export function replaceHelpTokens(raw: string, locale: string = "en"): string {
+export function replaceHelpTokens(
+  raw: string,
+  locale: string = "en",
+  imagesOn: boolean = featureDefault("imageGeneration")
+): string {
   const site = getSiteConfig();
   raw = applyBillingSections(raw, site.billingEnabled);
-  raw = applyImageSections(raw, isImageGenerationEnabled());
+  raw = applyImageSections(raw, imagesOn);
   const replacements: Record<string, string> = {
     "%%SUPPORT_EMAIL%%": site.emails.support,
     "{{supportEmail}}": site.emails.support,
@@ -192,26 +196,30 @@ export function getHelpSlugs(): string[] {
 }
 
 /**
- * Step 10.5: parsed articles per language, kept for the life of the server in
- * production (the files and the settings they read — billing on/off, images
- * on/off, site config — don't change while it runs). Development and tests
+ * Step 10.5: parsed articles per language and image-generation state (a runtime
+ * feature switch since 2026-12-16; pages pass `isFeatureOn("imageGeneration")`),
+ * kept for the life of the server in production (the files and the other settings
+ * they read — billing on/off, site config — don't change while it runs). Development and tests
  * read the files every time, so edits show at once.
  */
 const articleCache = new Map<string, HelpArticle[]>();
 
-export function getArticles(locale?: string): HelpArticle[] {
-  if (process.env.NODE_ENV !== "production") return readArticles(locale);
-  const key = toHelpLocale(locale);
+export function getArticles(
+  locale?: string,
+  imagesOn: boolean = featureDefault("imageGeneration")
+): HelpArticle[] {
+  if (process.env.NODE_ENV !== "production") return readArticles(locale, imagesOn);
+  const key = `${toHelpLocale(locale)}:${imagesOn ? "images" : "text"}`;
   let articles = articleCache.get(key);
   if (!articles) {
-    articles = readArticles(locale);
+    articles = readArticles(locale, imagesOn);
     // An empty result can be a read error: try again on the next request.
     if (articles.length) articleCache.set(key, articles);
   }
   return articles;
 }
 
-function readArticles(locale?: string): HelpArticle[] {
+function readArticles(locale: string | undefined, imagesOn: boolean): HelpArticle[] {
   try {
     const baseDir = getBaseHelpDir();
     const targetLocale = toHelpLocale(locale);
@@ -252,7 +260,7 @@ function readArticles(locale?: string): HelpArticle[] {
 
       const fileContents = fs.readFileSync(filePath, "utf8");
       const { data, content: rawBody } = parseFrontmatter(fileContents);
-      const content = replaceHelpTokens(rawBody, isFallback ? "en" : targetLocale);
+      const content = replaceHelpTokens(rawBody, isFallback ? "en" : targetLocale, imagesOn);
 
       articles.push({
         slug,
@@ -276,9 +284,10 @@ function readArticles(locale?: string): HelpArticle[] {
 
 export function getArticle(
   locale: string | undefined,
-  slug: string
+  slug: string,
+  imagesOn: boolean = featureDefault("imageGeneration")
 ): HelpArticle | null {
-  const articles = getArticles(locale);
+  const articles = getArticles(locale, imagesOn);
   return articles.find((a) => a.slug === slug) ?? null;
 }
 

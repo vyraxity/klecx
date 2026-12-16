@@ -4,6 +4,7 @@ import { PLANS } from "@/server/billing/plans";
 import { getSiteConfig } from "@/server/config/site";
 import { messagesFor, resolveLocaleCode } from "@/i18n/messages";
 import { FAQ_KEYS, faqAnswerKey } from "@/lib/marketing/faq";
+import { featureDefault } from "@/lib/features/flags";
 
 /**
  * Structured data for the marketing pages, in the page's language. Callers
@@ -116,7 +117,14 @@ export function SoftwareApplicationJsonLd({ locale, siteUrl }: JsonLdProps) {
 }
 
 /** The FAQ on the pricing page, question for question (Google requires a match). */
-export function PricingFaqJsonLd({ locale }: { locale: string }) {
+export function PricingFaqJsonLd({
+  locale,
+  imagesOn = featureDefault("imageGeneration"),
+}: {
+  locale: string;
+  /** The `imageGeneration` feature switch (the page reads it). */
+  imagesOn?: boolean;
+}) {
   const { billingEnabled } = getSiteConfig();
   const t = translator(locale);
   const data = {
@@ -128,7 +136,7 @@ export function PricingFaqJsonLd({ locale }: { locale: string }) {
       name: t(`Marketing.faq.items.${key}.q`),
       acceptedAnswer: {
         "@type": "Answer",
-        text: t(`Marketing.faq.${faqAnswerKey(key, billingEnabled)}`),
+        text: t(`Marketing.faq.${faqAnswerKey(key, billingEnabled, imagesOn)}`),
       },
     })),
   };

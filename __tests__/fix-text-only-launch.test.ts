@@ -1,8 +1,10 @@
 /**
  * @jest-environment node
  *
- * Text-only launch (owner decided 2026-11-20): image generation is off unless
- * NEXT_PUBLIC_IMAGE_GENERATION_ENABLED=true. While off:
+ * Text-only launch (owner decided 2026-11-20): image generation is off unless an admin
+ * turns on the `imageGeneration` feature switch (2026-12-16; it replaced the build-time
+ * NEXT_PUBLIC_IMAGE_GENERATION_ENABLED; the runtime switch itself is tested in
+ * step-10-6-feature-flags). While off:
  * - the server refuses image generations and image regenerations (403 `image_generation_disabled`),
  *   after the usual authorization (another user still gets 404);
  * - entitlements drop the image model and the `images` feature on every plan;
@@ -20,10 +22,14 @@ import { createAccountWithFreeGrant } from "@/server/services/credits";
 import { PLANS, setUserPlanOverride, clearUserPlanOverrides } from "@/server/billing/plans";
 import { entitlementsForPlan as serverEntitlementsForPlan } from "@/server/billing/entitlements";
 import { entitlementsForPlan as sharedEntitlementsForPlan } from "@/lib/entitlements/shared";
+import { visiblePlanFeatures } from "@/lib/features/image-generation";
 import {
-  isImageGenerationEnabled,
-  visiblePlanFeatures,
-} from "@/lib/features/image-generation";
+  DEFAULT_OFF_FEATURES,
+  defaultFeatureStates,
+  featureDefault,
+  setFeatureDefaultsForTesting,
+} from "@/lib/features/flags";
+import { isFeatureOn } from "@/server/flags";
 import { visibleStarterCategories, visibleStarterTemplates } from "@/lib/templates/starter-library";
 import { faqAnswerKey } from "@/lib/marketing/faq";
 import { applyImageSections, getArticle } from "@/lib/help/articles";
@@ -37,10 +43,8 @@ import { setStorageProvider, MockStorageProvider } from "@/server/storage";
 import { ApiError } from "@/server/http/errors";
 import type { Actor } from "@/server/auth/session";
 
-const FLAG = "NEXT_PUBLIC_IMAGE_GENERATION_ENABLED";
-const setImages = (on: boolean) => {
-  process.env[FLAG] = on ? "true" : "false";
-};
+/** The switch's state when no admin changed it (tests don't read runtime switches). */
+const setImages = (on: boolean) => setFeatureDefaultsForTesting({ imageGeneration: on });
 
 class FakeProvider implements AiProvider {
   id = "gemini" as const;
@@ -69,21 +73,32 @@ async function drain(stream: ReadableStream<Uint8Array>) {
 afterAll(() => setImages(true)); // jest.setup default
 
 describe("Text-only launch — the switch", () => {
-  it("is off unless the variable is exactly \"true\"", () => {
-    for (const value of [undefined, "", "false", "1", "TRUE"]) {
-      if (value === undefined) delete process.env[FLAG];
-      else process.env[FLAG] = value;
-      expect(isImageGenerationEnabled()).toBe(false);
+  it("image generation is the only feature off by default", () => {
+    expect(DEFAULT_OFF_FEATURES).toEqual(["imageGeneration"]);
+  });
+
+  it("the old build-time variable no longer turns it on", async () => {
+    setImages(false);
+    process.env.NEXT_PUBLIC_IMAGE_GENERATION_ENABLED = "true";
+    try {
+      expect(featureDefault("imageGeneration")).toBe(false);
+      expect(defaultFeatureStates().imageGeneration).toBe(false);
+      expect(await isFeatureOn("imageGeneration")).toBe(false);
+    } finally {
+      delete process.env.NEXT_PUBLIC_IMAGE_GENERATION_ENABLED;
     }
-    setImages(true);
-    expect(isImageGenerationEnabled()).toBe(true);
   });
 });
 
 describe("Text-only launch — entitlements", () => {
   it.each(["FREE", "LITE", "STANDARD", "PRO"] as const)("%s has no image model or feature while off", (plan) => {
     setImages(false);
-    for (const ent of [sharedEntitlementsForPlan(plan), serverEntitlementsForPlan(plan)]) {
+    for (const ent of [
+      sharedEntitlementsForPlan(plan),
+      serverEntitlementsForPlan(plan),
+      sharedEntitlementsForPlan(plan, false),
+      serverEntitlementsForPlan(plan, false),
+    ]) {
       expect(ent.models).not.toContain("image-standard");
       expect(ent.features.images).toBe(false);
       expect(ent.limits.images).toBe(false);
@@ -95,16 +110,17 @@ describe("Text-only launch — entitlements", () => {
     expect(serverEntitlementsForPlan("LITE").models).toContain("image-standard");
     expect(sharedEntitlementsForPlan("PRO").features.images).toBe(true);
     expect(sharedEntitlementsForPlan("FREE").features.images).toBe(false);
+    setImages(false);
+    expect(serverEntitlementsForPlan("LITE", true).models).toContain("image-standard");
+    expect(sharedEntitlementsForPlan("PRO", true).features.images).toBe(true);
   });
 });
 
 describe("Text-only launch — copy", () => {
   it("plan features drop the image line while off", () => {
-    setImages(false);
-    expect(visiblePlanFeatures(PLANS.PRO.features)).not.toContain("Plans.PRO.features.images");
-    expect(visiblePlanFeatures(PLANS.PRO.features).length).toBe(PLANS.PRO.features.length - 1);
-    setImages(true);
-    expect(visiblePlanFeatures(PLANS.PRO.features)).toContain("Plans.PRO.features.images");
+    expect(visiblePlanFeatures(PLANS.PRO.features, false)).not.toContain("Plans.PRO.features.images");
+    expect(visiblePlanFeatures(PLANS.PRO.features, false).length).toBe(PLANS.PRO.features.length - 1);
+    expect(visiblePlanFeatures(PLANS.PRO.features, true)).toContain("Plans.PRO.features.images");
   });
 
   it("starters: no image category or image templates while off", () => {
@@ -114,11 +130,11 @@ describe("Text-only launch — copy", () => {
   });
 
   it("the FAQ credit answer has a text-only variant", () => {
+    expect(faqAnswerKey("creditDef", true, false)).toBe("items.creditDef.aTextOnly");
+    expect(faqAnswerKey("refund", false, false)).toBe("items.refund.aLaunchingSoon");
+    expect(faqAnswerKey("creditDef", true, true)).toBe("items.creditDef.a");
     setImages(false);
     expect(faqAnswerKey("creditDef", true)).toBe("items.creditDef.aTextOnly");
-    expect(faqAnswerKey("refund", false)).toBe("items.refund.aLaunchingSoon");
-    setImages(true);
-    expect(faqAnswerKey("creditDef", true)).toBe("items.creditDef.a");
   });
 
   it("image sections work inline and around whole lines", () => {
@@ -128,15 +144,13 @@ describe("Text-only launch — copy", () => {
   });
 
   it.each(["en", "es", "fr"])("help articles in %s don't mention creating images while off", (locale) => {
-    setImages(false);
     for (const slug of ["getting-started", "credits-and-plans"]) {
-      const article = getArticle(locale, slug);
+      const article = getArticle(locale, slug, false);
       expect(article?.content).toBeTruthy();
       expect(article!.content).not.toMatch(/\{\{[#/^]?images\}\}/);
       expect(article!.content).not.toMatch(/Create Image|Crear Imagen|Créer une image/);
     }
-    setImages(true);
-    expect(getArticle(locale, "getting-started")!.content).toMatch(/Create Image|Crear Imagen|Créer une image/);
+    expect(getArticle(locale, "getting-started", true)!.content).toMatch(/Create Image|Crear Imagen|Créer une image/);
   });
 });
 

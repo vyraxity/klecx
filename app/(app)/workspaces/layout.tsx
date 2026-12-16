@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
+import { isFeatureOn } from "@/server/flags";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: tChat("newChat"),
     // Text-only launch: no "visuals" while image generation is off.
-    description: t(isImageGenerationEnabled() ? "description" : "descriptionTextOnly"),
+    description: t((await isFeatureOn("imageGeneration")) ? "description" : "descriptionTextOnly"),
   };
 }
 

@@ -3,6 +3,9 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { HIGHLIGHT_CSS } from "@/lib/annotations/highlight-styles";
 import QueryProvider from "@/components/providers/query-provider";
+import { FeatureStatesProvider } from "@/lib/api/hooks/features";
+import { getFeatureStates } from "@/server/flags";
+import { defaultFeatureStates } from "@/lib/features/flags";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
 import { cookies, headers } from "next/headers";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -101,6 +104,9 @@ export default async function RootLayout({
     ? await getDisplayPreferences(actor.userId).catch(() => null)
     : null;
   const theme = display?.theme ?? cookieTheme;
+  // Feature switches (booleans only), so the browser renders e.g. image generation right
+  // before `GET /api/v1/features` answers, on signed-out pages too.
+  const featureStates = await getFeatureStates().catch(() => defaultFeatureStates());
   const localeSuggestion = await getLocaleSuggestion(locale, actor?.userId ?? null).catch(
     () => null
   );
@@ -127,22 +133,24 @@ export default async function RootLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <SiteConfigProvider value={siteConfig}>
             <QueryProvider>
-              <ThemeProvider
-                initialTheme={theme}
-                cookieTheme={cookieTheme}
-                saveToAccount={Boolean(actor)}
-              >
-                <OfflineBanner />
-                {localeSuggestion && (
-                  <LocaleSuggestionBanner
-                    suggestion={localeSuggestion}
-                    saveToAccount={Boolean(actor)}
-                  />
-                )}
-                {children}
-                <CookieNotice />
-                <Toaster position="bottom-right" />
-              </ThemeProvider>
+              <FeatureStatesProvider value={featureStates}>
+                <ThemeProvider
+                  initialTheme={theme}
+                  cookieTheme={cookieTheme}
+                  saveToAccount={Boolean(actor)}
+                >
+                  <OfflineBanner />
+                  {localeSuggestion && (
+                    <LocaleSuggestionBanner
+                      suggestion={localeSuggestion}
+                      saveToAccount={Boolean(actor)}
+                    />
+                  )}
+                  {children}
+                  <CookieNotice />
+                  <Toaster position="bottom-right" />
+                </ThemeProvider>
+              </FeatureStatesProvider>
             </QueryProvider>
           </SiteConfigProvider>
         </NextIntlClientProvider>

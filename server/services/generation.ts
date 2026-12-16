@@ -46,8 +46,7 @@ import {
 } from "@/server/ai";
 import { PLANS, PlanKey } from "@/server/billing/plans";
 import { getEntitlements, entitlementsForPlan } from "@/server/billing/entitlements";
-import { isImageGenerationEnabled } from "@/lib/features/image-generation";
-import { assertAiFeature } from "@/server/flags";
+import { assertAiFeature, isFeatureOn } from "@/server/flags";
 import { getDefaultModelPreference, getUserPreferences } from "@/server/services/user-preferences";
 import { GROUNDING_SURCHARGE_CREDITS, RESERVED_OUTPUT_TOKENS } from "@/lib/ai/model-catalog";
 import { resolveDefaultTextModel } from "@/lib/ai/default-model";
@@ -1136,9 +1135,11 @@ export async function createAndStreamGeneration(
   // 4. Determine Kind, Validate Moderation, Plan Access & Model
   const kind = input.kind === "IMAGE" ? "IMAGE" : "TEXT";
 
-  // Text-only launch: no image generation (or regeneration) while the switch is off.
+  // Text-only launch: no image generation (or regeneration) while the `imageGeneration`
+  // feature switch is off (its default; an admin turns it on in the backoffice).
+  const imagesOn = await isFeatureOn("imageGeneration");
   if (
-    !isImageGenerationEnabled() &&
+    !imagesOn &&
     (kind === "IMAGE" ||
       (input.modelKey && isModelKey(input.modelKey) && getModel(input.modelKey).kind === "IMAGE"))
   ) {
@@ -1158,7 +1159,7 @@ export async function createAndStreamGeneration(
     ownerAccount,
     options.userPlan
   );
-  const ownerEntitlements = entitlementsForPlan(resolvedPlan);
+  const ownerEntitlements = entitlementsForPlan(resolvedPlan, imagesOn);
   const userPlan = ownerEntitlements.plan;
 
   let modelKey: ModelKey;

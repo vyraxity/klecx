@@ -23,6 +23,7 @@ import {
   type UpgradeReason,
 } from "@/lib/billing/upgrade";
 import { visiblePlanFeatures } from "@/lib/features/image-generation";
+import { useFeatureFlags } from "@/lib/api/hooks/features";
 import { PLANS } from "@/server/billing/plans";
 
 /** Remembers that the "credits running low" offer was shown for a credit period (per person and browser). */
@@ -61,6 +62,7 @@ export function UpgradeDialogHost({ userId }: { userId: string }) {
   const tRoot = useTranslations();
   const format = useFormatter();
   const { billingEnabled } = useSiteConfig();
+  const imagesOn = useFeatureFlags().imageGeneration;
   const { data } = useMySubscription(userId, { enabled: billingEnabled && Boolean(userId) });
   const checkout = useStartCheckout();
   const changePlan = useChangePlan(userId);
@@ -161,7 +163,7 @@ export function UpgradeDialogHost({ userId }: { userId: string }) {
             </span>
           </div>
           <ul className="flex flex-col gap-1.5 text-xs">
-            {visiblePlanFeatures(plan.features).map((feature) => (
+            {visiblePlanFeatures(plan.features, imagesOn).map((feature) => (
               <li key={feature} className="flex items-start gap-2 text-fg/90">
                 <Check className="h-3.5 w-3.5 text-accent shrink-0 mt-0.5" />
                 <span>{tRoot(feature)}</span>

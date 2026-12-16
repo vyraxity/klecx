@@ -9,41 +9,48 @@ import {
   FEATURE_FLAG_CACHE_MS,
   FEATURE_KEYS,
   FEATURE_PAUSED_CODE,
+  featureDefault,
   type FeatureKey,
   type FeatureStates,
 } from "@/lib/features/flags";
 
 /**
  * Step 10.6 feature switches (keys and rules: `lib/features/flags.ts`).
- * A feature is on unless `DISABLED_FEATURES` lists it or an admin paused it
- * (a `feature_flags` row). Runtime pauses are cached per instance for
- * `FEATURE_FLAG_CACHE_MS`; if the table can't be read, the last known pauses
- * stay in force (none before the first successful read).
+ * A feature is off when `DISABLED_FEATURES` lists it; otherwise an admin's runtime
+ * switch (a `feature_flags` row) decides, and without one its default
+ * (`featureDefault()`: on, except image generation). Runtime switches are cached
+ * per instance for `FEATURE_FLAG_CACHE_MS`; if the table can't be read, the last
+ * known switches stay in force (none before the first successful read: defaults).
  */
 
-interface PauseInfo {
+interface SwitchInfo {
+  enabled: boolean;
   reason: string | null;
   updatedAt: Date;
 }
 
-let cache: { at: number; pauses: Map<FeatureKey, PauseInfo> } | null = null;
-let inflight: Promise<Map<FeatureKey, PauseInfo>> | null = null;
+let cache: { at: number; pauses: Map<FeatureKey, SwitchInfo> } | null = null;
+let inflight: Promise<Map<FeatureKey, SwitchInfo>> | null = null;
 
 // Jest workers share one database: under tests, runtime pauses are read only in a
 // test file that opts in (`enableRuntimePausesForTesting`), so one file's pause can't
 // leak into another file running at the same time.
 let runtimeReads = process.env.NODE_ENV !== "test";
 
-async function loadPauses(): Promise<Map<FeatureKey, PauseInfo>> {
+async function loadPauses(): Promise<Map<FeatureKey, SwitchInfo>> {
   if (!runtimeReads) return new Map();
   if (cache && Date.now() - cache.at < FEATURE_FLAG_CACHE_MS) return cache.pauses;
   inflight ??= (async () => {
     try {
       const rows = await db.featureFlag.findMany();
-      const pauses = new Map<FeatureKey, PauseInfo>();
+      const pauses = new Map<FeatureKey, SwitchInfo>();
       for (const row of rows) {
         if ((FEATURE_KEYS as readonly string[]).includes(row.key)) {
-          pauses.set(row.key as FeatureKey, { reason: row.reason, updatedAt: row.updatedAt });
+          pauses.set(row.key as FeatureKey, {
+            enabled: row.enabled,
+            reason: row.reason,
+            updatedAt: row.updatedAt,
+          });
         }
       }
       cache = { at: Date.now(), pauses };
@@ -63,18 +70,23 @@ function disabledByEnv(key: FeatureKey): boolean {
   return env.DISABLED_FEATURES.includes(key);
 }
 
-/** Whether a feature is on right now (env and runtime pauses). */
+function stateOf(key: FeatureKey, row: { enabled: boolean } | undefined): boolean {
+  if (disabledByEnv(key)) return false;
+  return row ? row.enabled : featureDefault(key);
+}
+
+/** Whether a feature is on right now (env, runtime switch, default). */
 export async function isFeatureOn(key: FeatureKey): Promise<boolean> {
   if (disabledByEnv(key)) return false;
   const pauses = await loadPauses();
-  return !pauses.has(key);
+  return stateOf(key, pauses.get(key));
 }
 
-/** Every feature's state, for `GET /api/v1/features` (booleans only). */
+/** Every feature's state, for `GET /api/v1/features` and the root layout (booleans only). */
 export async function getFeatureStates(): Promise<FeatureStates> {
   const pauses = await loadPauses();
   return Object.fromEntries(
-    FEATURE_KEYS.map((key) => [key, !disabledByEnv(key) && !pauses.has(key)])
+    FEATURE_KEYS.map((key) => [key, stateOf(key, pauses.get(key))])
   ) as FeatureStates;
 }
 
@@ -96,17 +108,28 @@ export async function assertAiFeature(key?: Exclude<FeatureKey, "ai">): Promise<
   if (key) await assertFeature(key);
 }
 
+interface SwitchChange {
+  reason: string | null;
+  since: string;
+  byUserId: string | null;
+  byAdminId: string | null;
+}
+
 export interface AdminFeatureState {
   key: FeatureKey;
   /** What the app does now. */
   enabled: boolean;
+  /** Its state when no admin changed it (false for image generation). */
+  defaultEnabled: boolean;
   /** Off through `DISABLED_FEATURES`: an admin can't turn it on (change the variable and redeploy). */
   disabledByEnv: boolean;
   /**
    * An admin's runtime pause, if any: `byAdminId` = the backoffice admin,
    * `byUserId` = a Klecx `ADMIN` account (local dev-cookie path, and pauses from before Backoffice Step 2.1).
    */
-  paused: { reason: string | null; since: string; byUserId: string | null; byAdminId: string | null } | null;
+  paused: SwitchChange | null;
+  /** An admin turned on a feature that is off by default (image generation). */
+  turnedOn: SwitchChange | null;
 }
 
 /** Admins: every feature with where its state comes from. Reads the table directly (no cache). */
@@ -120,26 +143,32 @@ async function readFeatureStates(): Promise<AdminFeatureState[]> {
   const byKey = new Map(rows.map((r) => [r.key, r]));
   return FEATURE_KEYS.map((key) => {
     const row = byKey.get(key);
+    const change: SwitchChange | null = row
+      ? {
+          reason: row.reason,
+          since: row.updatedAt.toISOString(),
+          byUserId: row.updatedById,
+          byAdminId: row.updatedByAdminId,
+        }
+      : null;
     return {
       key,
-      enabled: !disabledByEnv(key) && !row,
+      enabled: stateOf(key, row),
+      defaultEnabled: featureDefault(key),
       disabledByEnv: disabledByEnv(key),
-      paused: row
-        ? {
-            reason: row.reason,
-            since: row.updatedAt.toISOString(),
-            byUserId: row.updatedById,
-            byAdminId: row.updatedByAdminId,
-          }
-        : null,
+      paused: row && !row.enabled ? change : null,
+      turnedOn: row && row.enabled ? change : null,
     };
   });
 }
 
 /**
- * Admins: pause (`enabled: false`) or resume (`enabled: true`) a feature at runtime.
- * Applies at once on this instance and within `FEATURE_FLAG_CACHE_MS` on the others.
- * Resuming doesn't override `DISABLED_FEATURES`. Every change is written to `audit_logs`.
+ * Admins: pause (`enabled: false`) or resume (`enabled: true`) a feature at runtime;
+ * for a feature that is off by default (image generation), `enabled: true` turns it on
+ * and `enabled: false` turns it back off. A row is kept only while the state differs
+ * from the default. Applies at once on this instance and within `FEATURE_FLAG_CACHE_MS`
+ * on the others. Nothing overrides `DISABLED_FEATURES`. Every change is written to
+ * `audit_logs` (`FEATURE_RESUMED` = on, `FEATURE_PAUSED` = off).
  */
 export async function setFeatureFlag(
   caller: AdminCaller,
@@ -149,10 +178,15 @@ export async function setFeatureFlag(
   const admin = requireAdminPermission(caller, "features.manage");
   const reason = input.reason?.trim() || null;
   const audit = adminAuditData(admin, input.enabled ? "FEATURE_RESUMED" : "FEATURE_PAUSED", key, reason ? { reason } : undefined);
-  if (input.enabled) {
+  if (input.enabled === featureDefault(key)) {
     await db.$transaction([db.featureFlag.deleteMany({ where: { key } }), db.auditLog.create({ data: audit })]);
   } else {
-    const by = { reason, updatedById: admin.userId ?? null, updatedByAdminId: admin.adminId };
+    const by = {
+      enabled: input.enabled,
+      reason,
+      updatedById: admin.userId ?? null,
+      updatedByAdminId: admin.adminId,
+    };
     await db.$transaction([
       db.featureFlag.upsert({ where: { key }, create: { key, ...by }, update: by }),
       db.auditLog.create({ data: audit }),

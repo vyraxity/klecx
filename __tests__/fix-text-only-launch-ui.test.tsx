@@ -3,6 +3,8 @@
  * no image mode in the composer, no image starters, no image lines on the pricing
  * page, and no Regenerate on an existing image answer. With the switch on, the
  * same components show them again (the existing F4.4 / marketing tests cover that).
+ * Since 2026-12-16 the switch is the `imageGeneration` feature switch: the browser
+ * reads it from the root layout's states (`FeatureStatesProvider`) and `GET /api/v1/features`.
  */
 import React from "react";
 import { render, screen } from "@testing-library/react";
@@ -13,6 +15,8 @@ import { Composer } from "@/components/workspace/composer";
 import { StarterLibrary } from "@/components/home/starter-library";
 import { ResponseCard } from "@/components/response/response-card";
 import { MarketingPricingTable } from "@/components/marketing/pricing-table";
+import { FEATURES_QUERY_KEY, FeatureStatesProvider } from "@/lib/api/hooks/features";
+import { ALL_FEATURES_ON, setFeatureDefaultsForTesting } from "@/lib/features/flags";
 import enMessages from "../messages/en.json";
 
 jest.mock("next/navigation", () => ({
@@ -20,14 +24,20 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/workspaces",
 }));
 
-const FLAG = "NEXT_PUBLIC_IMAGE_GENERATION_ENABLED";
-
-function renderUi(ui: React.ReactElement) {
+/** `serverImages`: what the root layout passed; undefined = no provider (defaults only). */
+function renderUi(ui: React.ReactElement, serverImages?: boolean) {
   const queryClient = createAppQueryClient();
-  queryClient.setQueryData(["me", "entitlements"], entitlementsForPlan("PRO"));
+  queryClient.setQueryData(["me", "entitlements"], entitlementsForPlan("PRO", true));
+  const tree = <QueryProvider client={queryClient}>{ui}</QueryProvider>;
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
-      <QueryProvider client={queryClient}>{ui}</QueryProvider>
+      {serverImages === undefined ? (
+        tree
+      ) : (
+        <FeatureStatesProvider value={{ ...ALL_FEATURES_ON, imageGeneration: serverImages }}>
+          {tree}
+        </FeatureStatesProvider>
+      )}
     </NextIntlClientProvider>
   );
 }
@@ -39,10 +49,11 @@ beforeAll(() => {
   );
 });
 beforeEach(() => {
-  process.env[FLAG] = "false";
+  // The production default: off until an admin turns it on.
+  setFeatureDefaultsForTesting({ imageGeneration: false });
 });
 afterAll(() => {
-  process.env[FLAG] = "true"; // jest.setup default
+  setFeatureDefaultsForTesting({ imageGeneration: true }); // jest.setup default
 });
 
 describe("Text-only launch — UI with image generation off", () => {
@@ -52,9 +63,29 @@ describe("Text-only launch — UI with image generation off", () => {
     expect(screen.queryByText(enMessages.Chat.modeImage)).not.toBeInTheDocument();
   });
 
-  it("the composer shows the image mode again when the switch is on", () => {
-    process.env[FLAG] = "true";
-    renderUi(<Composer />);
+  it("the composer has no image mode while the server says the switch is off", () => {
+    renderUi(<Composer />, false);
+    expect(screen.queryByTestId("mode-tab-image")).not.toBeInTheDocument();
+  });
+
+  it("the composer shows the image mode again when the server says the switch is on", () => {
+    renderUi(<Composer />, true);
+    expect(screen.getByTestId("mode-tab-image")).toBeInTheDocument();
+  });
+
+  it("a fresh answer from GET /api/v1/features wins over the page's states", () => {
+    const queryClient = createAppQueryClient();
+    queryClient.setQueryData(["me", "entitlements"], entitlementsForPlan("PRO", true));
+    queryClient.setQueryData(FEATURES_QUERY_KEY, { ...ALL_FEATURES_ON, imageGeneration: true });
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <FeatureStatesProvider value={{ ...ALL_FEATURES_ON, imageGeneration: false }}>
+          <QueryProvider client={queryClient}>
+            <Composer />
+          </QueryProvider>
+        </FeatureStatesProvider>
+      </NextIntlClientProvider>
+    );
     expect(screen.getByTestId("mode-tab-image")).toBeInTheDocument();
   });
 

@@ -288,7 +288,7 @@ All optional: the defaults in `server/env.ts` are the models the credits are pri
 | `GEMINI_TEXT_MODEL_ECONOMY` | Model of the **Fast & Efficient** tier (all plans). | `GEMINI_TEXT_MODEL`, else `gemini-3.1-flash-lite`. |
 | `GEMINI_TEXT_MODEL_STANDARD` | Model of the **Standard Reasoning** tier (paid plans). | `gemini-3.8-flash`. |
 | `GEMINI_TEXT_MODEL` | Older single-model setting; only a fallback for the economy model. | `gemini-3.1-flash-lite`. Not needed when `GEMINI_TEXT_MODEL_ECONOMY` is set. |
-| `GEMINI_IMAGE_MODEL` | Image generation model. Images are off at launch (`NEXT_PUBLIC_IMAGE_GENERATION_ENABLED`). | `gemini-nano-banana-2.1`. Only matters when images are turned on. |
+| `GEMINI_IMAGE_MODEL` | Image generation model. Images are off until an admin turns on the `imageGeneration` feature switch (`docs/feature-flags.md`). | `gemini-nano-banana-2.1`. Only matters when images are turned on. |
 | `AI_TRANSCRIBE_MODEL` | Voice input (speech to text). Must accept audio. | The economy text model. |
 | `GEMINI_TTS_MODEL` | Natural-voice read-aloud (text to speech). | `gemini-3.8-flash-lite-tts`. |
 
@@ -388,10 +388,9 @@ Setup steps: [`docs/observability.md`](docs/observability.md).
 
 | Variable | What it does | If unset |
 | --- | --- | --- |
-| `NEXT_PUBLIC_IMAGE_GENERATION_ENABLED` | `true` turns image generation on. **Keep it off** until Creem has approved the store and its image requirements are built (`CLAUDE.md`, "Text-only launch"). Built into the code: rebuild. | Off: text only. |
 | `CSP_REPORT_ONLY` | `true` sends the Content-Security-Policy as report-only, an emergency switch if it blocks something after a deploy. | Enforced. |
 | `PWNED_PASSWORD_CHECK` | `false` turns off the breached-password check at sign-up and password change. | On (only a 5-character hash prefix leaves the server). |
-| `DISABLED_FEATURES` | Comma-separated features to switch off for this deployment: `ai` (every new AI call: the kill switch), `webSearch`, `voiceInput`, `naturalVoices`, `documentReview`, `collaboration`, `signups`, `checkout`. Unknown names stop the app from starting. Admins can also pause any of them at runtime without a redeploy: [`docs/feature-flags.md`](docs/feature-flags.md). | Everything on. |
+| `DISABLED_FEATURES` | Comma-separated features to switch off for this deployment: `ai` (every new AI call: the kill switch), `webSearch`, `voiceInput`, `naturalVoices`, `documentReview`, `collaboration`, `signups`, `checkout`, `imageGeneration` (off anyway until an admin turns it on). Unknown names stop the app from starting. Admins can also pause any of them at runtime without a redeploy: [`docs/feature-flags.md`](docs/feature-flags.md). | Everything on. |
 | `MAINTENANCE_MODE` | `true` sends every page to `/maintenance` (health checks and `/status` still answer). | Off. |
 | `MARKETING_LOCALE_URLS` | Per-language marketing URLs. Not ready yet (Step 10.7): leave it unset. | One URL per page. |
 

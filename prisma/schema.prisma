@@ -1286,8 +1286,13 @@ model JobRun {
 /// Step 10.6: an admin's runtime pause of a feature (`server/flags.ts`). A row means
 /// "off"; deleting it lifts the pause. Keys are `FEATURE_KEYS` in `lib/features/flags.ts`.
 /// Read by every server instance at most every 10 s; changes go to `audit_logs`.
+/// Step 10.6: an admin's runtime switch. A row = the feature differs from its default
+/// (`featureDefault()` in `lib/features/flags.ts`): `enabled = false` pauses a feature
+/// that is on by default, `enabled = true` turns on one that is off by default (image generation).
 model FeatureFlag {
   key              String   @id
+  /// 2026-12-16: false for every row before (rows were pauses).
+  enabled          Boolean  @default(false)
   reason           String?
   updatedById      String?  @map("updated_by_id")
   /// Backoffice Step 2.1: the backoffice admin who paused it (`updated_by_id` is a Klecx account).
