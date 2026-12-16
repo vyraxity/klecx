@@ -633,3 +633,98 @@ export const adminSignInIpsDto = z.object({
     })
   ),
 });
+
+// ── Backoffice Step 4.5: support tickets ────────────────────────────────────
+
+const ticketStatus = z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]);
+
+export const adminSupportTicketListItemDto = z.object({
+  id: z.string(),
+  topic: z.string(),
+  status: ticketStatus,
+  createdAt: iso,
+  /** Null when the request was sent signed out. */
+  userId: z.string().nullable(),
+  /** The address the person typed: full with `users.pii`, else masked. */
+  email: z.string(),
+  emailMasked: z.boolean(),
+  screenshotCount: z.number(),
+});
+
+export const adminSupportTicketsDto = z.object({
+  items: z.array(adminSupportTicketListItemDto),
+  nextCursor: z.string().nullable(),
+  /** Tickets per status for the same topic / person filter. */
+  counts: z.record(ticketStatus, z.number()),
+});
+
+/**
+ * One ticket as the person sent it **to support** (guide A4: `support.read`).
+ * `message` is the person's own text; `diagnostics` only the support form's
+ * known fields; screenshots as signed links valid 10 minutes.
+ */
+export const adminSupportTicketDto = adminSupportTicketListItemDto.omit({ screenshotCount: true }).extend({
+  message: z.string(),
+  diagnostics: z
+    .object({
+      appVersion: z.string().nullable(),
+      build: z.string().nullable(),
+      clientTimestamp: z.string().nullable(),
+      userAgent: z.string().nullable(),
+      language: z.string().nullable(),
+      screen: z.string().nullable(),
+      timeZone: z.string().nullable(),
+      hasActiveSession: z.boolean().nullable(),
+    })
+    .nullable(),
+  screenshots: z.array(
+    z.object({
+      id: z.string(),
+      mime: z.string(),
+      bytes: z.number(),
+      width: z.number().nullable(),
+      height: z.number().nullable(),
+      /** Null when the link couldn't be signed. */
+      url: z.string().nullable(),
+    })
+  ),
+  screenshotLinksExpireAt: iso.nullable(),
+  /** Screenshots are deleted 90 days after the request. */
+  screenshotsDeleteAfter: iso,
+  person: z
+    .object({
+      id: z.string(),
+      deleted: z.boolean(),
+      suspended: z.boolean(),
+      effectivePlan: planKey,
+      subscription: z
+        .object({
+          plan: planKey,
+          status: z.string(),
+          cancelAtPeriodEnd: z.boolean(),
+          currentPeriodEnd: iso.nullable(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  /** Billing requests only: the refund policy check as of now (`getRefundEligibility()`). */
+  refund: z
+    .object({
+      eligible: z.boolean(),
+      rule: z.enum(["first_purchase_14d", "renewal_7d", "error"]).nullable(),
+      creditsUsedPct: z.number().nullable(),
+      daysSincePayment: z.number().nullable(),
+      paymentNumber: z.number(),
+      previousRefunds: z.number(),
+      paidAt: iso.nullable(),
+    })
+    .nullable(),
+});
+
+export const adminSetTicketStatusDto = z.object({
+  id: z.string(),
+  status: ticketStatus,
+  previousStatus: ticketStatus,
+  /** False when the ticket already had that status (nothing written). */
+  changed: z.boolean(),
+});

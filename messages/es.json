@@ -2505,6 +2505,7 @@
       "admin_permission_missing": "Tu rol de administrador no permite esta acción.",
       "admin_token_invalid": "No se pudo verificar la solicitud de administración. Inténtalo de nuevo.",
       "admin_target": "No se puede suspender ni congelar a un administrador.",
+      "ticket_changed": "Esta solicitud cambió mientras tanto. Vuelve a cargarla e inténtalo de nuevo.",
       "last_sign_in_method": "Es tu única forma de iniciar sesión, así que no se puede quitar.",
       "no_password": "Tu cuenta todavía no tiene contraseña.",
       "same_password": "La nueva contraseña debe ser distinta de la actual.",

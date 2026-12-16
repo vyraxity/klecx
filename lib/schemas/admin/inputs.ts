@@ -132,3 +132,20 @@ export const adminRemoveSignInMethodSchema = z
   .strict();
 
 export const adminSignInMethodParamSchema = z.enum(["credential", "google", "github"]);
+
+/** Backoffice Step 4.5: support ticket statuses (`TicketStatus`). */
+export const adminTicketStatusSchema = z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]);
+
+/** Backoffice Step 4.5: `GET /api/v1/admin/support-tickets?status&topic&userId&order&cursor&limit`. */
+export const adminSupportTicketsQuerySchema = z.object({
+  status: adminTicketStatusSchema.optional(),
+  topic: z.string().trim().min(1).max(100).optional(),
+  userId: z.string().trim().min(1).max(128).optional(),
+  /** `oldest` (default: the inbox works oldest first) or `newest`. */
+  order: z.enum(["oldest", "newest"]).optional(),
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+/** Backoffice Step 4.5: `PATCH /api/v1/admin/support-tickets/:id`. */
+export const adminSetTicketStatusSchema = z.object({ status: adminTicketStatusSchema }).strict();

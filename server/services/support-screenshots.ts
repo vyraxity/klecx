@@ -227,9 +227,13 @@ export async function storeSupportScreenshots(
   }
 }
 
-/** Signed links that expire after 7 days, for the support team's email. */
+/**
+ * Signed links that expire after 7 days, for the support team's email; the
+ * backoffice asks for shorter ones (Backoffice Step 4.5).
+ */
 export async function supportScreenshotLinks(
-  attachments: { providerId: string; format: string }[]
+  attachments: { providerId: string; format: string }[],
+  options: { expiresInSeconds?: number } = {}
 ): Promise<string[]> {
   const storage = getStorageProvider();
   return Promise.all(
@@ -237,7 +241,7 @@ export async function supportScreenshotLinks(
       storage.privateUrl(a.providerId, {
         resourceType: "image",
         format: a.format,
-        expiresInSeconds: SUPPORT_SCREENSHOT_LINK_TTL_SECONDS,
+        expiresInSeconds: options.expiresInSeconds ?? SUPPORT_SCREENSHOT_LINK_TTL_SECONDS,
       })
     )
   );
