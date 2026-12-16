@@ -38,6 +38,10 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "POST", path: "/api/v1/admin/users/:id/change-email", permission: "users.security" },
   { method: "POST", path: "/api/v1/admin/users/:id/send-password-link", permission: "users.security" },
   { method: "DELETE", path: "/api/v1/admin/users/:id/sign-in-methods/:provider", permission: "users.security" },
+  // Backoffice Step 4.5: support tickets.
+  { method: "GET", path: "/api/v1/admin/support-tickets", permission: "support.read" },
+  { method: "GET", path: "/api/v1/admin/support-tickets/:id", permission: "support.read" },
+  { method: "PATCH", path: "/api/v1/admin/support-tickets/:id", permission: "support.manage" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },

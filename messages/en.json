@@ -2505,6 +2505,7 @@
       "admin_permission_missing": "Your admin role doesn't allow this action.",
       "admin_token_invalid": "The admin request couldn't be verified. Try again.",
       "admin_target": "Admins can't be suspended or frozen.",
+      "ticket_changed": "This support request changed meanwhile. Reload it and try again.",
       "last_sign_in_method": "This is your only way to sign in, so it can't be removed.",
       "no_password": "Your account has no password yet.",
       "same_password": "The new password must be different from the current one.",

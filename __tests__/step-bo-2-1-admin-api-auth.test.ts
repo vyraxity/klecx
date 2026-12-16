@@ -57,6 +57,8 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/reset-two-factor")) return { path: p, body: JSON.stringify({ identityCheck: "Matched the billing email" }) };
   if (entry.path.endsWith("/rename-username")) return { path: p, body: JSON.stringify({ username: `renamed_${sfx}` }) };
   if (entry.path.endsWith("/features/:key")) return { path: p, body: JSON.stringify({ enabled: true }) };
+  // Backoffice Step 4.5.
+  if (entry.method === "PATCH" && entry.path.endsWith("/support-tickets/:id")) return { path: p, body: JSON.stringify({ status: "IN_PROGRESS" }) };
   return { path: p };
 }
 

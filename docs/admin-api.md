@@ -70,6 +70,9 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `POST /api/v1/admin/users/:id/change-email` `{ newEmail, identityCheck }` | `users.security` | `adminChangeEmail()` (Backoffice Step 4.3: refuses the same (422 `same_email`), throwaway (422 `DISPOSABLE_EMAIL`) and taken (409 `email_in_use`) addresses; sets it verified, revokes every session, emails the old address (new one masked) and the new one; audited `ADMIN_CHANGE_EMAIL`) |
 | `POST /api/v1/admin/users/:id/send-password-link` | `users.security` | `adminSendPasswordLink()` (Better Auth reset token, Better Auth's expiry (1 h), page `/auth/reset-password`; creates the password on an account that has none; 502 `email_failed` leaves no usable link; audited `ADMIN_SEND_PASSWORD_LINK`) |
 | `DELETE /api/v1/admin/users/:id/sign-in-methods/:provider` `{ identityCheck, sendPasswordLink? }` | `users.security` | `adminRemoveSignInMethod()` (`google` \| `github` \| `credential`; the last method only with `sendPasswordLink: true` (else 409 `last_sign_in_method`), the link goes out first; revokes every session; audited `ADMIN_REMOVE_SIGN_IN_METHOD`) |
+| `GET /api/v1/admin/support-tickets?status&topic&userId&order&cursor&limit` | `support.read` | `listAdminSupportTickets()` (Backoffice Step 4.5: oldest first unless `order=newest`, 50 a page (≤ 100), `counts` per status for the same topic/person; no message text; the email the person typed only with `users.pii`, else masked) |
+| `GET /api/v1/admin/support-tickets/:id` | `support.read` | `getAdminSupportTicket()` (Backoffice Step 4.5: the message, the support form's known diagnostics only, screenshots as signed links valid **10 minutes**, the person's effective plan and subscription status, and for `billing` requests today's refund check `getRefundEligibility()`) |
+| `PATCH /api/v1/admin/support-tickets/:id` `{ status }` | `support.manage` | `setAdminSupportTicketStatus()` (Backoffice Step 4.5: `OPEN` \| `IN_PROGRESS` \| `RESOLVED` \| `CLOSED`; the person sees it in Settings → Support; same status → `changed: false`, nothing written; a change meanwhile → 409 `ticket_changed`; audited `ADMIN_SET_TICKET_STATUS` with `ticketId`, `previousStatus`, `status`, `target_id` = the person or null for a signed-out request) |
 | `GET /api/v1/admin/features` | `features.read` | `listFeatureFlags()` |
 | `GET /api/v1/admin/features/history?key&limit&cursor` | `features.read` | `listFeatureFlagHistory()` (`FEATURE_PAUSED` / `FEATURE_RESUMED` history from `audit_logs`) |
 | `PUT /api/v1/admin/features/:key` `{ enabled, reason? }` | `features.manage` | `setFeatureFlag()` |
@@ -97,6 +100,10 @@ All `/api/v1/admin/costs/*`, `/api/v1/admin/users/:id/costs`, and `/api/v1/admin
 ## Privacy
 
 Admins manage accounts and money, not content (guide A4). Every admin route declares `response:`, a zod **allow-list** in `lib/schemas/admin/responses.ts`; `route()` parses the handler's result with it, so unlisted keys never leave Klecx. `__tests__/step-bo-2-1-admin-dto-privacy.test.ts` fails when a schema or a real answer contains a forbidden key (`title`, `content`, `text`, `prompt`, `body`, `markdown`, `token`, `secret`, `answer`, `transcript`, …) that its `ALLOWED` map doesn't name with a reason. Admin answers are English and skip the deleted-user name translation.
+
+## Support tickets (Backoffice Step 4.5)
+
+Support tickets are the one place the admin API answers with text people wrote: they wrote it **to support** (guide A4, `support.read`). The list carries no message; the detail carries the message and only the support form's diagnostic fields (`appVersion`, `build`, `clientTimestamp`, `userAgent`, `language`, `screen`, `timeZone`, `hasActiveSession`; `diagnostics.userAgent` is allowed in the privacy test for that route). Screenshot links are signed for 10 minutes (the support email's stay 7 days); the screenshots themselves are deleted 90 days after the request (`screenshotsDeleteAfter`). Replies still go by email from the support mailbox.
 
 ## Account access recovery (Backoffice Step 4.3)
 

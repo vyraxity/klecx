@@ -67,6 +67,10 @@ const ALLOWED: Record<string, string[]> = {
   // only with `users.ip.request` and a token carrying an approved reveal of
   // that person (guide A3), and is audited `ADMIN_VIEWED_IPS`.
   "GET /api/v1/admin/users/:id/sign-in-ips": ["items.[].ipAddress", "items.[].userAgent"],
+  // Backoffice Step 4.5: a support ticket is what the person wrote **to
+  // support** (guide A4, `support.read`), including the browser they chose to
+  // send with the support form's diagnostics.
+  "GET /api/v1/admin/support-tickets/:id": ["diagnostics.userAgent"],
 };
 
 /** Routes that answer no data. */
@@ -125,6 +129,7 @@ function forbiddenIn(paths: string[], route: string): string[] {
 const sfx = Date.now().toString().slice(-7);
 const userId = `bo21p_user_${sfx}`;
 const accountId = `bo21p_acc_${sfx}`;
+const ticketId = `bo21p_ticket_${sfx}`;
 const todayUtc = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
 
 function paramsFor(pattern: string, concrete: string): Record<string, string> {
@@ -150,6 +155,17 @@ beforeAll(async () => {
   });
   await db.auditLog.create({
     data: { userId, action: "workspace.renamed", targetId: `${userId}_ws`, metadata: { workspaceId: `${userId}_ws`, title: "Secret workspace title" } },
+  });
+  // Step 4.5: a support ticket (its message is allowed: it was written to support).
+  await db.supportTicket.create({
+    data: {
+      id: ticketId,
+      userId,
+      email: `${userId}@example.com`,
+      topic: "billing",
+      message: "Please refund my last payment",
+      diagnostics: { userAgent: "Mozilla/5.0", language: "en", workspaceTitle: "Secret workspace title" },
+    },
   });
   await db.costDailyAccount.upsert({
     where: { day_billedAccountId: { day: todayUtc, billedAccountId: accountId } },
@@ -230,6 +246,7 @@ afterAll(async () => {
   await db.auditLog.deleteMany({ where: { adminId: "adm_privacy", targetId: "voiceInput" } });
   await db.auditLog.deleteMany({ where: { targetId: userId } });
   await db.monitoringAlert.deleteMany({ where: { key: `privacy_${sfx}` } });
+  await db.supportTicket.deleteMany({ where: { id: ticketId } });
   await db.workspace.deleteMany({ where: { ownerId: userId } });
   await db.creditAccount.deleteMany({ where: { id: accountId } });
   await db.user.deleteMany({ where: { id: userId } });
@@ -259,7 +276,7 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
   test.each(ADMIN_ROUTES.filter((r) => r.method === "GET").map((r) => [`${r.method} ${r.path}`, r] as const))(
     "%s answers without forbidden keys",
     async (label, r) => {
-      let urlPath = r.path.replace(":id", userId).replace(":key", "ai");
+      let urlPath = r.path.replace(":id", r.path.includes("/support-tickets/") ? ticketId : userId).replace(":key", "ai");
       if (r.path.endsWith("/users/search")) urlPath += `?q=${userId}`;
       const token = await signTestAdminToken({
         key,
