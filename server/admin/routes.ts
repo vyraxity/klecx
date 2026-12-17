@@ -83,6 +83,11 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "POST", path: "/api/v1/admin/alerts/run", permission: "alerts.manage" },
   { method: "GET", path: "/api/v1/admin/metrics", permission: "metrics.read" },
   { method: "POST", path: "/api/v1/admin/monitoring/test-error", permission: "alerts.manage" },
+  // Backoffice Step 3.5: editable monitoring alert thresholds and AI monthly budget.
+  { method: "GET", path: "/api/v1/admin/monitoring/thresholds", permission: "alerts.read" },
+  { method: "PUT", path: "/api/v1/admin/monitoring/thresholds", permission: "alerts.manage" },
+  { method: "GET", path: "/api/v1/admin/costs/budget", permission: "costs.read" },
+  { method: "PUT", path: "/api/v1/admin/costs/budget", permission: "costs.manage" },
   { method: "GET", path: "/api/v1/admin/costs/summary", permission: "costs.read" },
   { method: "GET", path: "/api/v1/admin/costs/timeseries", permission: "costs.read" },
   { method: "GET", path: "/api/v1/admin/costs/breakdown", permission: "costs.read" },

@@ -4,16 +4,19 @@ import { env } from "@/server/env";
 import { log, errInfo } from "@/server/log";
 import { sendEmail } from "@/server/email/send";
 import { DAILY_SEARCH_REQUEST_CAP, generationCostUsd } from "@/server/monitoring/costs";
-import { countSearchRequests, startOfUtcDay } from "@/server/monitoring/search-usage";
+import { countSearchRequests, startOfUtcDay, startOfUtcMonth } from "@/server/monitoring/search-usage";
+import { DEFAULT_ALERT_THRESHOLDS, getMonitoringThresholds } from "@/server/monitoring/thresholds";
 import { readCreemEventData } from "@/server/billing/creem";
+import { PLANS, type PlanKey } from "@/server/billing/plans";
 import type { Prisma } from "@/server/db/generated/client";
 import { JOB_NAMES, jobIntervalMinutes } from "@/lib/jobs/schedules";
 
 /**
- * Step 10.2 — alerts. `runAlertChecks()` looks at the last hour/day of data,
- * records every firing condition in `monitoring_alerts` and emails the new
- * ones to `ALERTS_EMAIL` (default: the billing inbox). The same alert isn't
- * emailed again before its quiet period ends (1 h critical, 6 h warning).
+ * Step 10.2 / Backoffice Step 3.5 — alerts. `runAlertChecks()` looks at the
+ * last hour/day (and daily cost rollups) of data, records every firing
+ * condition in `monitoring_alerts` and emails the new ones to `ALERTS_EMAIL`
+ * (default: the billing inbox). The same alert isn't emailed again before its
+ * quiet period ends (1 h critical, 6 h warning).
  *
  * Run every hour by the `run-alerts` job (Step 10.3) and by an admin
  * (`POST /api/v1/admin/alerts/run`). Error spikes in the code itself are Sentry's job
@@ -35,7 +38,11 @@ export type AlertKind =
   | "jobFailed"
   | "jobStuck"
   | "jobOverdue"
-  | "billingDrift";
+  | "billingDrift"
+  | "costDailySpike"
+  | "accountCostSpike"
+  | "planMarginNegative"
+  | "budgetExceeded";
 
 export interface Alert {
   key: string;
@@ -44,34 +51,12 @@ export interface Alert {
   values: Record<string, string | number>;
 }
 
-/** Thresholds, in one place. */
-export const ALERT_THRESHOLDS = {
-  /** Provider failures in the last hour: at least this many calls, and this share failing. */
-  providerMinCalls: 10,
-  providerFailureRate: 0.25,
-  /** Quota / rate-limit refusals in the last hour. */
-  providerQuotaCount: 3,
-  /** Provider cost of one account in 24 h, USD, by plan (guide: $2 on Free/Lite). */
-  accountCostUsd: { FREE: 2, LITE: 2, STANDARD: 5, PRO: 10 } as Record<string, number>,
-  /** Daily cost above this share of the average daily revenue (last 30 days). */
-  costToRevenue: 0.6,
-  /** A person hitting a plan limit on this many different days out of the last 7. */
-  limitAbuseDays: 3,
-  /** A generation still RUNNING after this long. */
-  stuckMinutes: 15,
-  /** Database connections in use, as a share of the maximum. */
-  dbConnectionShare: 0.8,
-  /** Webhook events still RECEIVED (not processed) after this long. */
-  webhookStuckMinutes: 15,
-  /** Share of the provider's daily cap on grounded searches (1,500, account-wide) that warns. */
-  searchCapShare: 0.8,
-  /** A background job run still RUNNING after this long (its function was killed). */
-  jobStuckMinutes: 15,
-  /** A job whose last successful run is older than this many of its intervals (plus 30 min) is overdue. */
-  jobOverdueIntervals: 3,
-};
+/** Code defaults for monitoring thresholds; runtime overrides live in `monitoring_settings`. */
+export const ALERT_THRESHOLDS = DEFAULT_ALERT_THRESHOLDS;
 
 const QUIET_MS = { critical: 60 * 60_000, warning: 6 * 60 * 60_000 };
+const DAY_MS = 24 * 60 * 60_000;
+const MICRO_USD_PER_USD = 1_000_000;
 const PROVIDER_CATEGORIES = new Set(["rate_limit", "unavailable", "timeout", "unknown", "auth", "invalid_request"]);
 const ANSWER_KINDS = ["TEXT", "ANNOTATION_REPLY", "QUESTION_BATCH", "DOCUMENT_REVIEW"] as const;
 
@@ -80,9 +65,10 @@ const usd = (n: number) => Math.round(n * 100) / 100;
 
 /** Every condition that's true right now (pure reads; nothing is written). */
 export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
+  const { thresholds } = await getMonitoringThresholds();
   const alerts: Alert[] = [];
   const hourAgo = new Date(now.getTime() - 60 * 60_000);
-  const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000);
+  const dayAgo = new Date(now.getTime() - DAY_MS);
 
   // 1. The AI provider: failure rate, revoked key, quota.
   const recent = await db.generation.findMany({
@@ -90,7 +76,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
     select: { status: true, errorCode: true },
   });
   const providerFailures = recent.filter((g) => g.status === "FAILED" && PROVIDER_CATEGORIES.has(g.errorCode ?? ""));
-  if (recent.length >= ALERT_THRESHOLDS.providerMinCalls && providerFailures.length / recent.length >= ALERT_THRESHOLDS.providerFailureRate) {
+  if (recent.length >= thresholds.providerMinCalls && providerFailures.length / recent.length >= thresholds.providerFailureRate) {
     alerts.push({
       key: "provider_errors",
       kind: "providerErrors",
@@ -103,7 +89,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
     alerts.push({ key: "provider_auth", kind: "providerAuth", severity: "critical", values: { count: authFailures } });
   }
   const quota = providerFailures.filter((g) => g.errorCode === "rate_limit").length;
-  if (quota >= ALERT_THRESHOLDS.providerQuotaCount) {
+  if (quota >= thresholds.providerQuotaCount) {
     alerts.push({ key: "provider_quota", kind: "providerQuota", severity: "critical", values: { count: quota } });
   }
 
@@ -111,7 +97,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
   const [failedWebhooks, stuckWebhooks] = await Promise.all([
     db.billingEvent.count({ where: { status: "FAILED", receivedAt: { gte: dayAgo, lte: now } } }),
     db.billingEvent.count({
-      where: { status: "RECEIVED", receivedAt: { lt: new Date(now.getTime() - ALERT_THRESHOLDS.webhookStuckMinutes * 60_000) } },
+      where: { status: "RECEIVED", receivedAt: { lt: new Date(now.getTime() - thresholds.webhookStuckMinutes * 60_000) } },
     }),
   ]);
   if (failedWebhooks + stuckWebhooks > 0) {
@@ -137,7 +123,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
     });
     for (const a of accounts) {
       const cost = perAccount.get(a.id) ?? 0;
-      const limit = ALERT_THRESHOLDS.accountCostUsd[a.allowancePlan] ?? ALERT_THRESHOLDS.accountCostUsd.FREE!;
+      const limit = thresholds.accountCostUsd[a.allowancePlan as PlanKey] ?? thresholds.accountCostUsd.FREE;
       if (cost > limit) {
         alerts.push({
           key: `account_cost:${a.userId}`,
@@ -160,7 +146,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
       revenue += (readCreemEventData(e.type, obj).transaction?.amountPaid ?? 0) / 100;
     }
     const dailyRevenue = revenue / 30;
-    if (dailyRevenue > 0 && dayCost > ALERT_THRESHOLDS.costToRevenue * dailyRevenue) {
+    if (dailyRevenue > 0 && dayCost > thresholds.costToRevenue * dailyRevenue) {
       alerts.push({
         key: "cost_vs_revenue",
         kind: "costVsRevenue",
@@ -178,7 +164,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
     _count: { _all: true },
   });
   for (const h of hits) {
-    if (h._count._all >= ALERT_THRESHOLDS.limitAbuseDays) {
+    if (h._count._all >= thresholds.limitAbuseDays) {
       alerts.push({
         key: `limit_abuse:${h.userId}:${h.kind}`,
         kind: "limitAbuse",
@@ -191,13 +177,14 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
   // 6. Generations stuck in RUNNING (a crashed function; `reap-generations` cleans them up after 10 min,
   //    so this means the job isn't running).
   const stuck = await db.generation.count({
-    where: { status: "RUNNING", startedAt: { lt: new Date(now.getTime() - ALERT_THRESHOLDS.stuckMinutes * 60_000) } },
+    where: { status: "RUNNING", startedAt: { lt: new Date(now.getTime() - thresholds.stuckMinutes * 60_000) } },
   });
   if (stuck > 0) alerts.push({ key: "stuck_generations", kind: "stuckGenerations", severity: "warning", values: { count: stuck } });
 
   // 7. The provider's daily cap on grounded searches (1,500 for all of Klecx,
   //    UTC day): searches stop for everyone once it's reached (OPEN_DECISIONS §18).
-  const searchesToday = await countSearchRequests(startOfUtcDay(now), new Date(now.getTime() + 1));
+  const todayUtc = startOfUtcDay(now);
+  const searchesToday = await countSearchRequests(todayUtc, new Date(now.getTime() + 1));
   if (searchesToday.requests >= DAILY_SEARCH_REQUEST_CAP) {
     alerts.push({
       key: "search_cap_reached",
@@ -205,7 +192,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
       severity: "critical",
       values: { requests: searchesToday.requests, cap: DAILY_SEARCH_REQUEST_CAP },
     });
-  } else if (searchesToday.requests >= ALERT_THRESHOLDS.searchCapShare * DAILY_SEARCH_REQUEST_CAP) {
+  } else if (searchesToday.requests >= thresholds.searchCapShare * DAILY_SEARCH_REQUEST_CAP) {
     alerts.push({
       key: "search_cap_near",
       kind: "searchCapNear",
@@ -229,16 +216,16 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
       alerts.push({ key: `job_failed:${job}`, kind: "jobFailed", severity: "warning", values: { job, error: last.errorCode ?? "error" } });
     }
     const stuckRun = await db.jobRun.findFirst({
-      where: { job, status: "RUNNING", startedAt: { lt: new Date(now.getTime() - ALERT_THRESHOLDS.jobStuckMinutes * 60_000), gte: dayAgo } },
+      where: { job, status: "RUNNING", startedAt: { lt: new Date(now.getTime() - thresholds.jobStuckMinutes * 60_000), gte: dayAgo } },
       select: { id: true },
     });
-    if (stuckRun) alerts.push({ key: `job_stuck:${job}`, kind: "jobStuck", severity: "warning", values: { job } });
+    if (stuckRun) alerts.push({ key: `job_stuck:${job}`, kind: "jobStuck", severity: "warning", values: { job, minutes: thresholds.jobStuckMinutes } });
     const lastOk = await db.jobRun.findFirst({
       where: { job, status: "SUCCEEDED" },
       orderBy: { startedAt: "desc" },
       select: { startedAt: true },
     });
-    const overdueMs = (jobIntervalMinutes(job) * ALERT_THRESHOLDS.jobOverdueIntervals + 30) * 60_000;
+    const overdueMs = (jobIntervalMinutes(job) * thresholds.jobOverdueIntervals + 30) * 60_000;
     if (lastOk && now.getTime() - lastOk.startedAt.getTime() > overdueMs) {
       const hours = Math.floor((now.getTime() - lastOk.startedAt.getTime()) / (60 * 60_000));
       alerts.push({ key: `job_overdue:${job}`, kind: "jobOverdue", severity: "critical", values: { job, hours } });
@@ -247,12 +234,153 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
 
   // 10. Subscriptions that differ from the billing provider (the daily reconcile found them).
   const reconcile = await db.jobRun.findFirst({
-    where: { job: "reconcile-billing", finishedAt: { not: null }, startedAt: { gte: new Date(now.getTime() - 2 * 24 * 60 * 60_000) } },
+    where: { job: "reconcile-billing", finishedAt: { not: null }, startedAt: { gte: new Date(now.getTime() - 2 * DAY_MS) } },
     orderBy: { startedAt: "desc" },
     select: { result: true },
   });
   const drift = Number((reconcile?.result as { drift?: unknown } | null)?.drift ?? 0);
   if (drift > 0) alerts.push({ key: "billing_drift", kind: "billingDrift", severity: "warning", values: { count: drift } });
+
+  // 11. Backoffice Step 3.5: cost rollup checks (`cost_daily` & `cost_daily_accounts`).
+  const monthStart = startOfUtcMonth(now);
+  const fourteenDaysAgo = new Date(todayUtc.getTime() - 14 * DAY_MS);
+  const sevenDaysStart = new Date(todayUtc.getTime() - 6 * DAY_MS);
+  const costWindowStart = fourteenDaysAgo < monthStart ? fourteenDaysAgo : monthStart;
+
+  const [costDailyRows, todayAccountRows] = await Promise.all([
+    db.costDaily.findMany({
+      where: { day: { gte: costWindowStart, lte: todayUtc } },
+      select: {
+        day: true,
+        payerPlan: true,
+        calls: true,
+        providerCostMicroUsd: true,
+        realizedValueMicroUsd: true,
+      },
+    }),
+    db.costDailyAccount.findMany({
+      where: { day: todayUtc },
+      select: {
+        billedAccountId: true,
+        userId: true,
+        payerPlan: true,
+        providerCostMicroUsd: true,
+      },
+    }),
+  ]);
+
+  let todayProviderMicro = 0;
+  let prev14ProviderMicro = 0;
+  let mtdProviderMicro = 0;
+  const plan7d = new Map<PlanKey, { costMicro: number; realizedMicro: number; calls: number }>();
+
+  const todayMs = todayUtc.getTime();
+  const fourteenMs = fourteenDaysAgo.getTime();
+  const sevenMs = sevenDaysStart.getTime();
+  const monthMs = monthStart.getTime();
+
+  for (const row of costDailyRows) {
+    const rowMs = row.day.getTime();
+    const costMicro = Number(row.providerCostMicroUsd);
+    const realizedMicro = Number(row.realizedValueMicroUsd);
+    if (rowMs === todayMs) {
+      todayProviderMicro += costMicro;
+    } else if (rowMs >= fourteenMs && rowMs < todayMs) {
+      prev14ProviderMicro += costMicro;
+    }
+    if (rowMs >= monthMs && rowMs <= todayMs) {
+      mtdProviderMicro += costMicro;
+    }
+    if (rowMs >= sevenMs && rowMs <= todayMs && row.payerPlan !== "FREE") {
+      const plan = row.payerPlan as PlanKey;
+      const cur = plan7d.get(plan) ?? { costMicro: 0, realizedMicro: 0, calls: 0 };
+      cur.costMicro += costMicro;
+      cur.realizedMicro += realizedMicro;
+      cur.calls += row.calls;
+      plan7d.set(plan, cur);
+    }
+  }
+
+  // 11a. Daily AI cost spike: today > N × 14-day daily average (and >= min USD).
+  const avg14Micro = prev14ProviderMicro / 14;
+  if (
+    avg14Micro > 0 &&
+    todayProviderMicro > thresholds.costDailySpikeMultiplier * avg14Micro &&
+    todayProviderMicro >= thresholds.costDailySpikeMinUsd * MICRO_USD_PER_USD
+  ) {
+    alerts.push({
+      key: "cost_daily_spike",
+      kind: "costDailySpike",
+      severity: "warning",
+      values: {
+        todayUsd: usd(todayProviderMicro / MICRO_USD_PER_USD),
+        avgUsd: usd(avg14Micro / MICRO_USD_PER_USD),
+        ratio: usd(todayProviderMicro / avg14Micro),
+        multiplier: thresholds.costDailySpikeMultiplier,
+      },
+    });
+  }
+
+  // 11b. Single account daily cost spike: cost today > X USD or > its plan's monthly price.
+  for (const row of todayAccountRows) {
+    const costUsd = Number(row.providerCostMicroUsd) / MICRO_USD_PER_USD;
+    const planMonthlyUsd = PLANS[row.payerPlan as PlanKey]?.priceMonthly ?? 0;
+    const effectiveLimit = planMonthlyUsd > 0 ? Math.min(thresholds.accountCostSpikeUsd, planMonthlyUsd) : thresholds.accountCostSpikeUsd;
+    if (costUsd > effectiveLimit) {
+      // The alert names the person (the backoffice links to /people/<userId>); an account
+      // whose user is gone keeps its credit-account id.
+      const accountId = row.userId ?? row.billedAccountId;
+      alerts.push({
+        key: `account_cost_spike:${accountId}`,
+        kind: "accountCostSpike",
+        severity: "warning",
+        values: {
+          userId: accountId,
+          plan: row.payerPlan,
+          usd: usd(costUsd),
+          limitUsd: usd(effectiveLimit),
+        },
+      });
+    }
+  }
+
+  // 11c. Plan margin negative: a paid plan's 7-day realized value < its provider cost.
+  for (const [plan, stats] of plan7d) {
+    if (stats.calls >= thresholds.planMarginMinCalls && stats.costMicro > 0 && stats.realizedMicro < stats.costMicro) {
+      alerts.push({
+        key: `plan_margin_negative:${plan}`,
+        kind: "planMarginNegative",
+        severity: "warning",
+        values: {
+          plan,
+          costUsd: usd(stats.costMicro / MICRO_USD_PER_USD),
+          realizedUsd: usd(stats.realizedMicro / MICRO_USD_PER_USD),
+          calls: stats.calls,
+        },
+      });
+    }
+  }
+
+  // 11d. Monthly AI budget exceeded: MTD provider cost > budget synced from backoffice.
+  if (
+    thresholds.monthlyAiBudgetMicroUsd !== null &&
+    thresholds.monthlyAiBudgetMicroUsd > 0 &&
+    mtdProviderMicro > thresholds.monthlyAiBudgetMicroUsd
+  ) {
+    // Warning, not critical: an overrun isn't an outage, and a critical alert would be
+    // emailed every hour for the rest of the month. The key carries the month.
+    alerts.push({
+      key: `budget_exceeded:${monthStart.toISOString().slice(0, 7)}`,
+      kind: "budgetExceeded",
+      severity: "warning",
+      values: {
+        mtdUsd: usd(mtdProviderMicro / MICRO_USD_PER_USD),
+        budgetUsd: usd(thresholds.monthlyAiBudgetMicroUsd / MICRO_USD_PER_USD),
+        pct: pct(mtdProviderMicro / thresholds.monthlyAiBudgetMicroUsd),
+        month: monthStart.toISOString().slice(0, 7),
+      },
+    });
+  }
 
   // 8. Database connections near the limit (skipped where the host hides these views).
   try {
@@ -260,7 +388,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
       SELECT (SELECT count(*) FROM pg_stat_activity) AS used, current_setting('max_connections') AS max`;
     const used = Number(rows[0]?.used ?? 0);
     const max = Number(rows[0]?.max ?? 0);
-    if (max > 0 && used / max >= ALERT_THRESHOLDS.dbConnectionShare) {
+    if (max > 0 && used / max >= thresholds.dbConnectionShare) {
       alerts.push({ key: "db_connections", kind: "dbConnections", severity: "critical", values: { used, max } });
     }
   } catch {

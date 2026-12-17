@@ -149,6 +149,45 @@ export const adminAlertRunDto = z.object({
   emailed: z.array(z.string()),
 });
 
+/** Backoffice Step 3.5: editable monitoring alert thresholds and AI monthly budget. */
+const adminAccountCostUsdDto = z.object({
+  FREE: z.number(),
+  LITE: z.number(),
+  STANDARD: z.number(),
+  PRO: z.number(),
+});
+
+const adminThresholdValuesDto = z.object({
+  providerMinCalls: z.number(),
+  providerFailureRate: z.number(),
+  providerQuotaCount: z.number(),
+  accountCostUsd: adminAccountCostUsdDto,
+  costToRevenue: z.number(),
+  limitAbuseDays: z.number(),
+  stuckMinutes: z.number(),
+  dbConnectionShare: z.number(),
+  webhookStuckMinutes: z.number(),
+  searchCapShare: z.number(),
+  jobStuckMinutes: z.number(),
+  jobOverdueIntervals: z.number(),
+  costDailySpikeMultiplier: z.number(),
+  costDailySpikeMinUsd: z.number(),
+  accountCostSpikeUsd: z.number(),
+  planMarginMinCalls: z.number(),
+  monthlyAiBudgetMicroUsd: z.number().nullable(),
+});
+
+export const adminMonitoringThresholdsDto = z.object({
+  thresholds: adminThresholdValuesDto,
+  defaults: adminThresholdValuesDto,
+  updatedAt: iso.nullable(),
+});
+
+export const adminAiBudgetDto = z.object({
+  monthlyAiBudgetMicroUsd: z.number().nullable(),
+  updatedAt: iso.nullable(),
+});
+
 const nullableNumber = z.number().nullable();
 export const adminMetricsDto = z.object({
   range: z.object({ from: iso, to: iso }),

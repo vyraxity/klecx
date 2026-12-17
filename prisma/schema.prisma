@@ -1253,6 +1253,17 @@ model MonitoringAlert {
   @@map("monitoring_alerts")
 }
 
+/// Backoffice Step 3.5: editable monitoring alert thresholds and AI budget.
+/// Missing keys fall back to the code defaults in `ALERT_THRESHOLDS`.
+model MonitoringSetting {
+  key              String   @id
+  value            Json
+  updatedByAdminId String?  @map("updated_by_admin_id")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("monitoring_settings")
+}
+
 /// Step 10.3: one lease per background job, so overlapping runs (a slow run,
 /// a scheduler retry) do nothing. Taken with one atomic upsert; it expires by
 /// itself (`lockedUntil`) if the function running the job is killed.

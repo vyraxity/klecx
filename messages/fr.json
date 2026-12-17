@@ -1050,9 +1050,13 @@
         "searchCapNear": "Recherches web aujourd'hui : {requests} sur la limite quotidienne du fournisseur de {cap} ({pct} %). Une fois la limite atteinte, les recherches s'arrêtent pour tout le monde jusqu'à minuit UTC.",
         "searchCapReached": "Les recherches web d'aujourd'hui ont atteint la limite quotidienne du fournisseur ({requests} sur {cap}) : les recherches sont désactivées pour tout le monde jusqu'à minuit UTC ; les réponses continuent sans elles.",
         "jobFailed": "La tâche de fond {job} a échoué lors de sa dernière exécution ({error}). Les détails sont dans les journaux.",
-        "jobStuck": "La tâche de fond {job} a démarré il y a plus de 15 minutes et ne s'est jamais terminée.",
+        "jobStuck": "La tâche de fond {job} a démarré il y a plus de {minutes} minutes et ne s'est jamais terminée.",
         "jobOverdue": "La tâche de fond {job} ne s'est pas exécutée correctement depuis {hours} heures : vérifiez le planificateur (le workflow cron) et CRON_SECRET.",
-        "billingDrift": "Contrôle de facturation : {count, plural, one {# abonnement diffère} other {# abonnements diffèrent}} du prestataire de paiement. Les identifiants d'abonnement sont dans les journaux (reconcile-billing)."
+        "billingDrift": "Contrôle de facturation : {count, plural, one {# abonnement diffère} other {# abonnements diffèrent}} du prestataire de paiement. Les identifiants d'abonnement sont dans les journaux (reconcile-billing).",
+        "costDailySpike": "Le coût du fournisseur d'IA aujourd'hui ({todayUsd} USD) atteint {ratio}× la moyenne quotidienne sur 14 jours ({avgUsd} USD ; seuil {multiplier}×).",
+        "accountCostSpike": "Le compte {userId} ({plan}) a coûté {usd} USD aujourd'hui chez le fournisseur d'IA (seuil {limitUsd} USD).",
+        "planMarginNegative": "La valeur réalisée sur 7 jours du forfait {plan} ({realizedUsd} USD) est inférieure à son coût fournisseur d'IA ({costUsd} USD) sur {calls} appels.",
+        "budgetExceeded": "Le coût cumulé du fournisseur d'IA pour {month} ({mtdUsd} USD) a dépassé le budget mensuel de {budgetUsd} USD ({pct} %)."
       }
     },
     "passwordSetCode": {

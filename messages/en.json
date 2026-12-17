@@ -1050,9 +1050,13 @@
         "searchCapNear": "Web searches today: {requests} of the provider's daily cap of {cap} ({pct} %). At the cap, searches stop for everyone until midnight UTC.",
         "searchCapReached": "Web searches today reached the provider's daily cap ({requests} of {cap}): searches are off for everyone until midnight UTC; answers continue without them.",
         "jobFailed": "Background job {job} failed on its last run ({error}). Details are in the logs.",
-        "jobStuck": "Background job {job} started more than 15 minutes ago and never finished.",
+        "jobStuck": "Background job {job} started more than {minutes} minutes ago and never finished.",
         "jobOverdue": "Background job {job} hasn't run successfully for {hours} hours: check the scheduler (the cron workflow) and CRON_SECRET.",
-        "billingDrift": "Billing check: {count, plural, one {# subscription differs} other {# subscriptions differ}} from the billing provider. The subscription ids are in the logs (reconcile-billing)."
+        "billingDrift": "Billing check: {count, plural, one {# subscription differs} other {# subscriptions differ}} from the billing provider. The subscription ids are in the logs (reconcile-billing).",
+        "costDailySpike": "AI provider cost today ({todayUsd} USD) is {ratio}× the 14-day daily average ({avgUsd} USD; threshold {multiplier}×).",
+        "accountCostSpike": "Account {userId} ({plan}) cost {usd} USD today at the AI provider (threshold {limitUsd} USD).",
+        "planMarginNegative": "Plan {plan} 7-day realized value ({realizedUsd} USD) is below its AI provider cost ({costUsd} USD) across {calls} calls.",
+        "budgetExceeded": "Month-to-date AI provider cost for {month} ({mtdUsd} USD) exceeded the monthly budget of {budgetUsd} USD ({pct} %)."
       }
     },
     "passwordSetCode": {
