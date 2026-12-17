@@ -222,6 +222,13 @@ const ROWS: Row[] = [
   // Backoffice Step 4.5: support tickets (a signed-in non-admin is refused before any lookup).
   { route: "admin/support-tickets/[id]", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/support-tickets/[id]", method: "PATCH", params: () => ({ id: A.id }), body: () => ({ status: "CLOSED" }), expect: [403] },
+  // Backoffice Step 5.1: subscriptions.
+  { route: "admin/users/[id]/subscription", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/subscriptions/[id]/cancel", method: "POST", params: () => ({ id: A.id }), body: () => ({ when: "now" }), expect: [403] },
+  { route: "admin/subscriptions/[id]/change-plan", method: "POST", params: () => ({ id: A.id }), body: () => ({ plan: "PRO", interval: "month", proration: "none", creditsAction: "none" }), expect: [403] },
+  { route: "admin/subscriptions/[id]/clear-dispute", method: "POST", params: () => ({ id: A.id }), body: () => ({ status: "ACTIVE" }), expect: [403] },
+  { route: "admin/subscriptions", method: "GET", expect: [403] },
+  { route: "admin/refund-approvals", method: "POST", body: () => ({ subscriptionId: "sub-of-a", amountCents: 499, note: "testing" }), expect: [403] },
   { route: "admin/metrics", method: "GET", expect: [403] },
   { route: "admin/alerts", method: "GET", expect: [403] },
   { route: "admin/features", method: "GET", expect: [403] },

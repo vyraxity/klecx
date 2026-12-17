@@ -59,6 +59,11 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/features/:key")) return { path: p, body: JSON.stringify({ enabled: true }) };
   // Backoffice Step 4.5.
   if (entry.method === "PATCH" && entry.path.endsWith("/support-tickets/:id")) return { path: p, body: JSON.stringify({ status: "IN_PROGRESS" }) };
+  // Backoffice Step 5.1.
+  if (entry.path.endsWith("/subscriptions/:id/cancel")) return { path: p, body: JSON.stringify({ when: "period_end" }) };
+  if (entry.path.endsWith("/change-plan")) return { path: p, body: JSON.stringify({ plan: "PRO", interval: "month", proration: "none", creditsAction: "none" }) };
+  if (entry.path.endsWith("/clear-dispute")) return { path: p, body: JSON.stringify({ status: "ACTIVE" }) };
+  if (entry.path.endsWith("/refund-approvals")) return { path: p, body: JSON.stringify({ subscriptionId: "sub-none", amountCents: 499, note: "first purchase" }) };
   return { path: p };
 }
 
