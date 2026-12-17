@@ -734,6 +734,52 @@ export const adminSetTicketStatusDto = z.object({
   changed: z.boolean(),
 });
 
+// --- Backoffice Step 4.6: collaborator-limit grace periods -----------------
+
+export const adminMemberLimitGraceStateDto = z.enum(["active", "enforced"]);
+
+export const adminMemberLimitGraceItemDto = z.object({
+  id: z.string(),
+  ownerId: z.string(),
+  /** Only with `users.pii`; null otherwise. */
+  ownerName: z.string().nullable(),
+  /** Masked (`j•••@g•••.com`) without `users.pii`. */
+  ownerEmail: z.string(),
+  ownerEmailMasked: z.boolean(),
+  plan: planKey,
+  collaborators: z.number().int(),
+  limit: z.number().int(),
+  currentLimit: z.number().int(),
+  suspendedMembersCount: z.number().int(),
+  state: adminMemberLimitGraceStateDto,
+  graceEndsAt: iso,
+  enforcedAt: iso.nullable(),
+  createdAt: iso,
+});
+
+export const adminMemberLimitGracesDto = z.object({
+  items: z.array(adminMemberLimitGraceItemDto),
+  counts: z.object({
+    active: z.number().int(),
+    enforced: z.number().int(),
+  }),
+  nextCursor: z.string().nullable(),
+  hasPii: z.boolean(),
+});
+
+export const adminExtendMemberLimitGraceDto = z.object({
+  ownerId: z.string(),
+  limit: z.number().int(),
+  previousGraceEndsAt: iso,
+  graceEndsAt: iso,
+  daysAdded: z.number().int(),
+});
+
+export const adminRestoreMemberLimitGraceDto = z.object({
+  ownerId: z.string(),
+  restoredCount: z.number().int(),
+});
+
 // ── Backoffice Step 5.1: subscriptions ─────────────────────────────────────
 
 const adminSubscriptionDto = z.object({

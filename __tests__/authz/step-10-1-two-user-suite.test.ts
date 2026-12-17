@@ -222,6 +222,10 @@ const ROWS: Row[] = [
   // Backoffice Step 4.5: support tickets (a signed-in non-admin is refused before any lookup).
   { route: "admin/support-tickets/[id]", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/support-tickets/[id]", method: "PATCH", params: () => ({ id: A.id }), body: () => ({ status: "CLOSED" }), expect: [403] },
+  // Backoffice Step 4.6: collaborator-limit grace periods.
+  { route: "admin/member-limit-graces", method: "GET", expect: [403] },
+  { route: "admin/users/[id]/member-limit-grace/extend", method: "POST", params: () => ({ id: A.id }), body: () => ({ days: 7, reason: "testing" }), expect: [403] },
+  { route: "admin/users/[id]/member-limit-grace/restore", method: "POST", params: () => ({ id: A.id }), body: () => ({ reason: "testing" }), expect: [403] },
   // Backoffice Step 5.1: subscriptions.
   { route: "admin/users/[id]/subscription", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/subscriptions/[id]/cancel", method: "POST", params: () => ({ id: A.id }), body: () => ({ when: "now" }), expect: [403] },

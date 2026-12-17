@@ -150,6 +150,14 @@ export const adminSupportTicketsQuerySchema = z.object({
 /** Backoffice Step 4.5: `PATCH /api/v1/admin/support-tickets/:id`. */
 export const adminSetTicketStatusSchema = z.object({ status: adminTicketStatusSchema }).strict();
 
+/** Backoffice Step 4.6: `GET /api/v1/admin/member-limit-graces?state=active|enforced`. */
+export const adminMemberLimitGraceStateSchema = z.enum(["active", "enforced"]);
+export const adminMemberLimitGracesQuerySchema = z.object({
+  state: adminMemberLimitGraceStateSchema.optional(),
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
 // ── Backoffice Step 5.1: subscriptions ─────────────────────────────────────
 
 const subStatusSchema = z.enum(["ACTIVE", "TRIALING", "PAST_DUE", "PAUSED", "CANCELED", "EXPIRED", "DISPUTED"]);
@@ -160,6 +168,21 @@ export const adminSubscriptionsQuerySchema = z.object({
   cursor: z.string().trim().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+
+/** Backoffice Step 4.6: `POST /api/v1/admin/users/:id/member-limit-grace/extend`. */
+export const adminExtendMemberLimitGraceSchema = z
+  .object({
+    days: z.number().int().min(1).max(30),
+    reason: z.string().trim().min(3).max(500).optional(),
+  })
+  .strict();
+
+/** Backoffice Step 4.6: `POST /api/v1/admin/users/:id/member-limit-grace/restore`. */
+export const adminRestoreMemberLimitGraceSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500).optional(),
+  })
+  .strict();
 
 /** `POST /api/v1/admin/subscriptions/:id/cancel`. */
 export const adminCancelSubscriptionSchema = z.object({ when: z.enum(["period_end", "now"]) }).strict();
