@@ -186,14 +186,34 @@ type MembershipRow = {
   resourceName: string;
 };
 
+/**
+ * Memberships suspended because the member deleted their own account
+ * (`DELETED_MEMBERSHIP_REASON` in `account-deletion.ts`, not imported here to
+ * avoid a cycle). Only restoring that account lifts them, never a plan limit.
+ */
+const ACCOUNT_DELETED_REASON = "account_deleted";
+
+/**
+ * Active memberships, or (`suspended`) the ones suspended for a plan limit.
+ * Written as OR because Prisma's `not` on a nullable column also drops NULLs.
+ */
+function membershipStateFilter(suspended: boolean) {
+  return suspended
+    ? {
+        suspendedAt: { not: null },
+        OR: [{ suspendedReason: null }, { suspendedReason: { not: ACCOUNT_DELETED_REASON } }],
+      }
+    : { suspendedAt: null };
+}
+
 async function ownerMemberships(ownerId: string, suspended: boolean): Promise<MembershipRow[]> {
-  const suspendedFilter = suspended ? { not: null } : null;
+  const stateFilter = membershipStateFilter(suspended);
   const [ws, proj] = await Promise.all([
     db.workspaceMember.findMany({
       where: {
         workspace: { ownerId, deletedAt: null },
         userId: { not: ownerId },
-        suspendedAt: suspendedFilter,
+        ...stateFilter,
       },
       select: {
         id: true,
@@ -208,7 +228,7 @@ async function ownerMemberships(ownerId: string, suspended: boolean): Promise<Me
       where: {
         project: { ownerId, deletedAt: null },
         userId: { not: ownerId },
-        suspendedAt: suspendedFilter,
+        ...stateFilter,
       },
       select: {
         id: true,
@@ -447,6 +467,73 @@ export async function enforceEndedGrace(ownerId: string, now: Date = new Date())
     throw e;
   }
   return true;
+}
+
+export const MAX_GRACE_EXTENSION_DAYS = 30;
+
+/**
+ * Distinct people currently suspended for a plan limit across `ownerId`'s
+ * non-deleted workspaces and projects (excludes account-deletion suspensions
+ * and the owner themselves).
+ */
+export async function countPlanLimitSuspendedCollaborators(ownerId: string): Promise<number> {
+  const rows = await ownerMemberships(ownerId, true);
+  return new Set(rows.map((r) => r.userId)).size;
+}
+
+export interface ExtendGraceResult {
+  ownerId: string;
+  limit: number;
+  previousGraceEndsAt: Date;
+  graceEndsAt: Date;
+  daysAdded: number;
+}
+
+/**
+ * Extends an owner's active (not yet enforced) collaborator-limit grace period
+ * by `days` (1–30). When the original end date has already passed while waiting
+ * for enforcement, extends from `now` so the owner receives the full `days`.
+ */
+export async function extendGrace(
+  ownerId: string,
+  days: number,
+  now: Date = new Date()
+): Promise<ExtendGraceResult> {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_GRACE_EXTENSION_DAYS) {
+    throw Errors.validation(`days must be an integer between 1 and ${MAX_GRACE_EXTENSION_DAYS}`);
+  }
+  const grace = await db.memberLimitGrace.findUnique({ where: { ownerId } });
+  if (!grace) {
+    throw Errors.notFound("Collaborator-limit grace period");
+  }
+  if (grace.enforcedAt !== null) {
+    throw Errors.conflict(
+      "This grace period has already been enforced; restore members instead",
+      "grace_already_enforced"
+    );
+  }
+  const base = grace.graceEndsAt > now ? grace.graceEndsAt : now;
+  const graceEndsAt = new Date(base.getTime() + days * DAY_MS);
+  // Only if nothing changed since the read: the daily job (`enforceEndedGrace`)
+  // claims an overdue grace by setting `enforcedAt`, and must not be overwritten
+  // by an extension it has already acted on.
+  const claimed = await db.memberLimitGrace.updateMany({
+    where: { ownerId, enforcedAt: null, graceEndsAt: grace.graceEndsAt },
+    data: { graceEndsAt },
+  });
+  if (claimed.count === 0) {
+    throw Errors.conflict(
+      "The grace period changed while it was being extended; reload and try again",
+      "grace_changed"
+    );
+  }
+  return {
+    ownerId,
+    limit: grace.limit,
+    previousGraceEndsAt: grace.graceEndsAt,
+    graceEndsAt,
+    daysAdded: days,
+  };
 }
 
 /**

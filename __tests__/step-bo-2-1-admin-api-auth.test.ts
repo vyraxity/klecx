@@ -61,6 +61,9 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/credits/adjust")) return { path: p, body: JSON.stringify({ delta: 1, reason: "support gesture", category: "support_gesture" }) };
   // Backoffice Step 4.5.
   if (entry.method === "PATCH" && entry.path.endsWith("/support-tickets/:id")) return { path: p, body: JSON.stringify({ status: "IN_PROGRESS" }) };
+  // Backoffice Step 4.6.
+  if (entry.path.endsWith("/member-limit-grace/extend")) return { path: p, body: JSON.stringify({ days: 7, reason: "support extension" }) };
+  if (entry.path.endsWith("/member-limit-grace/restore")) return { path: p, body: JSON.stringify({ reason: "support restore" }) };
   // Backoffice Step 5.1.
   if (entry.path.endsWith("/subscriptions/:id/cancel")) return { path: p, body: JSON.stringify({ when: "period_end" }) };
   if (entry.path.endsWith("/change-plan")) return { path: p, body: JSON.stringify({ plan: "PRO", interval: "month", proration: "none", creditsAction: "none" }) };
