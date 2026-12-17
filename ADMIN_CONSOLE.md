@@ -34,6 +34,7 @@ How to use this file:
 - **Found:** Step 8.3.
 - **Why:** webhook events that failed (`status = FAILED`) or were ignored for a reason that needs a person: `user_not_found`, `unknown_product`, `other_subscription`, `paid_other_subscription`, `refund_without_grant`, `refunded_before_paid`. Each one also emails `BILLING_EMAIL` today (`billing-alert`), with ids only.
 - **Today:** the `billing_events` table (payload kept forever). Needed: a list with filters, the payload, and a **re-run** action (process the stored event again, same idempotency rules).
+- **Built in Backoffice Step 5.3:** `GET /api/v1/admin/billing-events?attention&status&type&reason&userId&cursor` and `GET /api/v1/admin/billing-events/:id` (`billing.read`; the payload with the buyer's details masked without `users.pii`), `POST /api/v1/admin/billing-events/:id/rerun { userId? }` (`billing.manage`, `server/services/admin-billing-events.ts`: same state machine and idempotency as the webhook, never a PROCESSED event, `userId` only for an event that matched nobody; audited `ADMIN_RERUN_BILLING_EVENT`); the backoffice's Billing → Events inbox.
 
 ### 5. Subscription lookup and actions
 - **Found:** Step 8.3.
@@ -99,6 +100,7 @@ How to use this file:
 - **Found:** Step 8.5.
 - **Why:** "I paid but my plan isn't active" (the billing page says so after 60 s). The admin needs the person's `billing_checkouts` (our checkout ids sent as `request_id`), the matching `billing_events` and their status, side by side.
 - **Today:** the `billing_checkouts` and `billing_events` tables only.
+- **Built in Backoffice Step 5.3:** `GET /api/v1/admin/users/:id/checkouts` (`billing.read`): each checkout with its consent, the events carrying its id and a state, plus the unmatched events naming the person's email as the buyer; fixed by a re-run (§4). Shown on the person's Billing tab in the backoffice.
 
 ### 14. Suspend an account, freeze its credits
 - **Found:** Step 8.6.

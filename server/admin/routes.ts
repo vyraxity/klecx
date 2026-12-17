@@ -67,6 +67,11 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   // Backoffice Step 5.4: dispute evidence pack.
   { method: "GET", path: "/api/v1/admin/subscriptions/:id/dispute-evidence", permission: "billing.read" },
   { method: "POST", path: "/api/v1/admin/refund-approvals", permission: "billing.manage" },
+  // Backoffice Step 5.3: billing events inbox, re-run, checkout troubleshooting.
+  { method: "GET", path: "/api/v1/admin/billing-events", permission: "billing.read" },
+  { method: "GET", path: "/api/v1/admin/billing-events/:id", permission: "billing.read" },
+  { method: "POST", path: "/api/v1/admin/billing-events/:id/rerun", permission: "billing.manage" },
+  { method: "GET", path: "/api/v1/admin/users/:id/checkouts", permission: "billing.read" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },

@@ -2577,6 +2577,10 @@
       "export_not_failed": "Solo se puede volver a generar una exportación que falló.",
       "grace_already_enforced": "Este periodo de gracia ya se aplicó; restaura a los miembros en su lugar.",
       "grace_active": "El periodo de gracia sigue en curso y el propietario sigue por encima de su límite; amplíalo en su lugar.",
+      "event_already_processed": "Este evento de facturación ya se aplicó.",
+      "event_already_matched": "Solo un evento de facturación que no coincidió con nadie puede aplicarse a una persona.",
+      "provider_mismatch": "Este evento de facturación proviene de otro proveedor de pagos.",
+      "payload_unreadable": "No se puede leer el evento de facturación guardado.",
       "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo."
     }
   },

@@ -2577,6 +2577,10 @@
       "export_not_failed": "Seul un export qui a échoué peut être relancé.",
       "grace_already_enforced": "Cette période de grâce a déjà été appliquée ; restaurez plutôt les membres.",
       "grace_active": "La période de grâce est toujours en cours et le propriétaire dépasse encore sa limite ; prolongez-la plutôt.",
+      "event_already_processed": "Cet événement de facturation a déjà été appliqué.",
+      "event_already_matched": "Seul un événement de facturation qui ne correspond à personne peut être appliqué à une personne.",
+      "provider_mismatch": "Cet événement de facturation vient d'un autre prestataire de paiement.",
+      "payload_unreadable": "L'événement de facturation enregistré est illisible.",
       "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez."
     }
   },

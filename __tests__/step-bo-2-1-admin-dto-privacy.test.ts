@@ -135,6 +135,7 @@ const userId = `bo21p_user_${sfx}`;
 const accountId = `bo21p_acc_${sfx}`;
 const ticketId = `bo21p_ticket_${sfx}`;
 const subscriptionId = `bo21p_sub_${sfx}`;
+const billingEventId = `bo21p_evt_${sfx}`;
 const todayUtc = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
 
 function paramsFor(pattern: string, concrete: string): Record<string, string> {
@@ -259,6 +260,23 @@ beforeAll(async () => {
     },
     update: {},
   });
+  // Step 5.3: a checkout and a billing event whose payload names the buyer.
+  await db.billingCheckout.create({ data: { id: `${userId}_co`, userId, plan: "LITE", interval: "month" } });
+  await db.billingEvent.create({
+    data: {
+      id: billingEventId,
+      provider: "creem",
+      providerEventId: `evt_bo21p_${sfx}`,
+      type: "checkout.completed",
+      status: "PROCESSED",
+      userId,
+      payload: {
+        id: `evt_bo21p_${sfx}`,
+        eventType: "checkout.completed",
+        object: { id: "ch_1", request_id: `${userId}_co`, customer: { id: "cust_1", email: `${userId}@example.com`, name: "Privacy" } },
+      },
+    },
+  });
   // Step 4.6: a collaborator-limit grace period for the seeded user.
   await db.memberLimitGrace.upsert({
     where: { ownerId: userId },
@@ -271,6 +289,7 @@ afterAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
   await db.memberLimitGrace.deleteMany({ where: { ownerId: userId } });
+  await db.billingEvent.deleteMany({ where: { id: billingEventId } });
   await db.costDailyUserBreakdown.deleteMany({ where: { userId } });
   await db.costDailyAccount.deleteMany({ where: { billedAccountId: accountId } });
   await db.featureFlag.deleteMany({ where: { key: "voiceInput", updatedByAdminId: "adm_privacy" } });
@@ -310,9 +329,11 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
     async (label, r) => {
       const id = r.path.includes("/support-tickets/")
         ? ticketId
-        : r.path.includes("/subscriptions/")
-          ? subscriptionId
-          : userId;
+        : r.path.includes("/billing-events/")
+          ? billingEventId
+          : r.path.includes("/subscriptions/")
+            ? subscriptionId
+            : userId;
       let urlPath = r.path.replace(":id", id).replace(":key", "ai");
       if (r.path.endsWith("/users/search")) urlPath += `?q=${userId}`;
       if (r.path.endsWith("/users/purged")) urlPath += "?since=2000-01-01T00:00:00.000Z";
