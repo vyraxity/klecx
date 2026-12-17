@@ -22,6 +22,7 @@ How to use this file:
 - **Found:** Step 8.3.
 - **Why:** Creem asks the merchant for evidence (usage, dates). The admin needs the person's credit ledger, activity log and billing events for the disputed payment, exportable.
 - **Today:** `credit_ledger`, `activity_log`, `billing_events` and `billing_consents` (the consent to immediate start given before each checkout and upgrade, with the wording version; Step 8.5) tables only.
+- **Built in Backoffice Step 5.4:** `GET /api/v1/admin/subscriptions/:id/dispute-evidence?paymentId=` (`billing.read`, `server/services/admin-dispute-evidence.ts`): allow-listed JSON pack (billing events, consents to immediate start, credit ledger and aggregated usage/activity counts for that payment's period, sign-in dates with IP addresses only while an approved reveal `ipSubject` + `approvalId` exists, refund eligibility and Terms version; zero user content), audited `ADMIN_EXPORTED_DISPUTE_EVIDENCE`; the backoffice zips and downloads it from Billing → Disputes and the person's Billing tab.
 
 ### 3. Add or remove credits by hand
 - **Found:** Steps 8.3 / 8.4.

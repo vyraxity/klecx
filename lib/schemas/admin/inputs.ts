@@ -229,6 +229,11 @@ export const adminRefundApprovalSchema = z
   })
   .strict();
 
+/** Backoffice Step 5.4: `GET /api/v1/admin/subscriptions/:id/dispute-evidence?paymentId=`. */
+export const adminDisputeEvidenceQuerySchema = z.object({
+  paymentId: z.string().trim().min(1).max(128).optional(),
+});
+
 /** Backoffice Step 5.5: `GET /api/v1/admin/billing-drifts`. */
 export const adminBillingDriftsQuerySchema = z.object({
   state: z.enum(["open", "resolved"]).optional(),
