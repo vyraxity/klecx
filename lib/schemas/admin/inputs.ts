@@ -165,3 +165,66 @@ export const adminRemoveBlockedDomainSchema = z
   })
   .strict();
 
+/** Backoffice Step 4.6: `GET /api/v1/admin/member-limit-graces?state=active|enforced`. */
+export const adminMemberLimitGraceStateSchema = z.enum(["active", "enforced"]);
+export const adminMemberLimitGracesQuerySchema = z.object({
+  state: adminMemberLimitGraceStateSchema.optional(),
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+// ── Backoffice Step 5.1: subscriptions ─────────────────────────────────────
+
+const subStatusSchema = z.enum(["ACTIVE", "TRIALING", "PAST_DUE", "PAUSED", "CANCELED", "EXPIRED", "DISPUTED"]);
+
+/** `GET /api/v1/admin/subscriptions?status&cursor&limit` (Billing → Disputes: `status=DISPUTED`). */
+export const adminSubscriptionsQuerySchema = z.object({
+  status: subStatusSchema.optional(),
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+/** Backoffice Step 4.6: `POST /api/v1/admin/users/:id/member-limit-grace/extend`. */
+export const adminExtendMemberLimitGraceSchema = z
+  .object({
+    days: z.number().int().min(1).max(30),
+    reason: z.string().trim().min(3).max(500).optional(),
+  })
+  .strict();
+
+/** Backoffice Step 4.6: `POST /api/v1/admin/users/:id/member-limit-grace/restore`. */
+export const adminRestoreMemberLimitGraceSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500).optional(),
+  })
+  .strict();
+
+/** `POST /api/v1/admin/subscriptions/:id/cancel`. */
+export const adminCancelSubscriptionSchema = z.object({ when: z.enum(["period_end", "now"]) }).strict();
+
+/** `POST /api/v1/admin/subscriptions/:id/change-plan` (up or down; the proration and the credits are support's choice). */
+export const adminChangePlanSchema = z
+  .object({
+    plan: z.enum(["LITE", "STANDARD", "PRO"]),
+    interval: z.enum(["month", "year"]),
+    proration: z.enum(["charge_immediately", "charge_next_invoice", "none"]),
+    creditsAction: z.union([
+      z.literal("none"),
+      z.literal("set_to_plan"),
+      // At most ±5,000 (`PLAN_CHANGE_MAX_ADJUST`): more is a credit adjustment, with four eyes.
+      z.object({ adjust: z.number().int().min(-5000).max(5000).refine((n) => n !== 0, "Must not be 0") }).strict(),
+    ]),
+  })
+  .strict();
+
+/** `POST /api/v1/admin/subscriptions/:id/clear-dispute`: the status the dispute ended with. */
+export const adminClearDisputeSchema = z.object({ status: z.enum(["ACTIVE", "CANCELED", "EXPIRED"]) }).strict();
+
+/** `POST /api/v1/admin/refund-approvals`: who approved a refund (issued in Creem's dashboard). Amount in cents. */
+export const adminRefundApprovalSchema = z
+  .object({
+    subscriptionId: z.string().trim().min(1).max(64),
+    amountCents: z.number().int().min(1).max(1_000_000),
+    note: z.string().trim().min(3).max(1000),
+  })
+  .strict();

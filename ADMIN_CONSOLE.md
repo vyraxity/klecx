@@ -16,6 +16,7 @@ How to use this file:
 - **Found:** Step 8.3.
 - **Why:** `dispute.created` sets `Subscription.status = DISPUTED`, which freezes the account's credits (`reserve()` throws `billing_frozen`). DISPUTED is sticky: no later Creem event lifts it. When the dispute is won or settled, an admin must set the subscription back (to ACTIVE, or CANCELED/EXPIRED if it ended).
 - **Today:** a database edit of `subscriptions.status`. Needed: a service function that sets the new status, writes an audit entry and, if the plan changes, calls `applyMemberLimitForPlanChange()`.
+- **Built in Backoffice Step 5.1:** `clearDispute()` in `server/services/billing.ts`, `POST /api/v1/admin/subscriptions/:id/clear-dispute { status }` (`billing.manage`, audited `ADMIN_CLEAR_DISPUTE`); `GET /api/v1/admin/subscriptions?status=DISPUTED` lists them.
 
 ### 2. Dispute evidence
 - **Found:** Step 8.3.
@@ -26,6 +27,7 @@ How to use this file:
 - **Found:** Steps 8.3 / 8.4.
 - **Why:** a lost `subscription.paid` message (`OPEN_DECISIONS.md` §7), an outage the refund policy compensates, a support gesture.
 - **Today:** `adjust()` in `server/services/credits.ts` (writes an `ADJUST` ledger entry with `actorId` and a reason). No route or UI calls it.
+- **Built in Backoffice Step 5.2:** `POST /api/v1/admin/users/:id/credits/adjust { delta, reason, category }` (`credits.adjust`, `server/services/admin-credits.ts`): `adjust()` with the four-eyes rule (above the admin's role limit, daily limit or 5,000 credits only with an approval signed into the token), idempotent, audited `ADMIN_ADJUST_CREDITS` with the ledger row; the backoffice's Credits tab and Billing → Adjustments page (`docs/admin-api.md`, "Credit adjustments").
 
 ### 4. Billing events inbox
 - **Found:** Step 8.3.
@@ -37,24 +39,28 @@ How to use this file:
 - **Why:** find a person's subscription from their email or from a Creem customer / subscription id, see its status, period and effective plan, and cancel it (at period end or immediately).
 - **Today:** `subscriptions` table; `cancelSubscription()` in `server/services/billing.ts` (period end only, for the person themselves); immediate cancellation only in the Creem dashboard.
 - **Built in Backoffice Step 4.1 (lookup):** `GET /api/v1/admin/users/search?q=` (`users.read`; exact id, email, username, Creem customer or subscription id; email prefix with `users.pii`) and `GET /api/v1/admin/users/:id` (subscription summary with both Creem ids, status, period, effective plan). Actions follow in Step 5.1.
+- **Built in Backoffice Step 5.1 (actions):** `GET /api/v1/admin/users/:id/subscription` (`billing.read`) and `POST /api/v1/admin/subscriptions/:id/cancel { when: "period_end" | "now" }` (`billing.manage`; immediate cancellation is `cancelSubscriptionNow()`).
 
 ### 6. Refund decisions
 - **Found:** Step 8.4.
 - **Why:** support must check the refund policy before refunding.
 - **Today:** `getRefundEligibility(subscriptionId)` in `server/billing/refunds.ts`; billing support emails already include it. The refund itself is issued in the Creem dashboard, and the `refund.created` webhook does the rest. Needed: the eligibility on the subscription page, and a note of who approved the refund.
+- **Built in Backoffice Step 5.1:** the eligibility and the policy's numbers in `GET /api/v1/admin/users/:id/subscription`; `POST /api/v1/admin/refund-approvals { subscriptionId, amountCents, note }` records the approval (`audit_logs` `ADMIN_REFUND_APPROVED`).
 
 ### 7. Credit grants overview
 - **Found:** Step 8.4.
 - **Why:** answer "why do I have N credits?" without reading the ledger by hand: the current allowance (`CreditAccount.allowancePlan` / `allowanceKey`), when it resets, and the last grants, expiries and refunds.
 - **Today:** `credit_accounts`, `credit_ledger`; `decideGrant()` in `server/billing/grants.ts` explains what the next grant will be.
 - **Built in Backoffice Step 4.1 (summary):** `GET /api/v1/admin/users/:id` shows the balances (plan + top-up), `allowancePlan` and `allowanceKey`. Grants and history follow in Step 5.2.
+- **Built in Backoffice Step 5.2:** `GET /api/v1/admin/users/:id/credits` (`credits.read`): balances, frozen state, the current allowance and when it started, the next grant previewed with `decideGrant()` (`previewGrantForUser()`, nothing granted) and explained, the last 20 grants, expiries, refunds and adjustments.
 
 ## Users and collaboration
 
 ### 8. Collaborator limit grace periods
 - **Found:** F1.3 / Step 8.4.
 - **Why:** see owners over their collaborator limit, when their 14-day grace ends, who was suspended; extend a grace or restore people as a support gesture.
-- **Today:** `member_limit_grace` table (`enforcedAt` set once enforcement ran); `startOverLimitGrace()`, `enforceMemberLimit()`, `restoreWithinLimit()` in `server/services/member-limits.ts`.
+- **Today:** `member_limit_grace` table (`enforcedAt` set once enforcement ran); `startOverLimitGrace()`, `enforceMemberLimit()`, `restoreWithinLimit()`, `extendGrace()` in `server/services/member-limits.ts`.
+- **Built in Backoffice Step 4.6:** `GET /api/v1/admin/member-limit-graces?state=active|enforced&cursor&limit` (`users.read`; owner email/name gated by `users.pii`, effective plan, collaborators vs limit, grace end, plan-limit suspended member count, active/enforced counts), `POST /api/v1/admin/users/:id/member-limit-grace/extend { days ≤ 30, reason }` (`collaborators.manage`; calls `extendGrace()`, audited `ADMIN_EXTEND_MEMBER_LIMIT_GRACE`), and `POST /api/v1/admin/users/:id/member-limit-grace/restore { reason }` (`collaborators.manage`; calls `restoreWithinLimit()`, refused with 409 `grace_active` while the grace runs and the owner is still over the limit, audited `ADMIN_RESTORE_MEMBER_LIMIT`) in `server/services/admin-member-limits.ts`. Backoffice: People → Over collaborator limit.
 
 ### 9. Reset a person's username-change limit
 - **Found:** earlier steps.
@@ -86,6 +92,7 @@ How to use this file:
 - **Found:** Step 8.5.
 - **Why:** downgrades aren't self-service (`OPEN_DECISIONS.md` §9); support may move someone to a smaller plan or another billing period, or fix a plan after a mistake.
 - **Today:** only in Creem's dashboard ("Modify Subscription"). The `subscription.update` webhook then syncs `Subscription.plan`, but nothing adjusts the credits or `CreditAccount.allowancePlan`. Needed: an admin action that calls the provider's plan change (`changeSubscriptionPlan()`) with the chosen proration and sets the credits deliberately (`adjust()`), with an audit entry.
+- **Built in Backoffice Step 5.1:** `changeSubscriptionPlanBySupport()` and `POST /api/v1/admin/subscriptions/:id/change-plan { plan, interval, proration, creditsAction }` (`billing.manage`, audited `ADMIN_CHANGE_PLAN`).
 
 ### 13. Checkout and activation troubleshooting
 - **Found:** Step 8.5.
@@ -111,6 +118,7 @@ How to use this file:
 - **Why:** "where did my credits go?", disputes and refund checks (the refund policy depends on how much of a payment was used) need the same view the person has, from the admin side.
 - **Today:** `getUsageSummary()`, `getUsageTimeseries()`, `getUsageByMember()` and `listCreditHistory()` in `server/services/usage.ts` take a user id; the `/api/v1/me/*` routes only serve the signed-in person. Needed: admin routes (or console reads) that call these for a looked-up user, read-only.
 - **Built in Backoffice Step 3.2 (costs part):** `GET /api/v1/admin/users/:id/costs` (`costs.accounts`) returns one person's daily AI costs, credits and realized value split by kind and model, separated into calls paid by them vs calls in other people's workspaces (no workspace ids; reads daily rollup tables). Credit history and usage routes follow in Step 5.2.
+- **Built in Backoffice Step 5.2:** `GET /api/v1/admin/users/:id/credit-history?cursor&type&limit` (no workspace titles or names) and `GET /api/v1/admin/users/:id/usage/summary|timeseries|by-member` (read-only; member names only with `users.pii`), all `credits.read`.
 - **Built in Backoffice Step 4.1 (summary):** the account page's counts (support tickets, exports, workspaces, projects, memberships, collaborators and limit) and credit balances. Full views in Phase 5.
 
 ### 17. Read-aloud audio cache

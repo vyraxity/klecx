@@ -54,6 +54,17 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/blocked-domains", permission: "signups.manage" },
   { method: "POST", path: "/api/v1/admin/blocked-domains", permission: "signups.manage" },
   { method: "DELETE", path: "/api/v1/admin/blocked-domains", permission: "signups.manage" },
+  // Backoffice Step 4.6: collaborator-limit grace periods.
+  { method: "GET", path: "/api/v1/admin/member-limit-graces", permission: "users.read" },
+  { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/extend", permission: "collaborators.manage" },
+  { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/restore", permission: "collaborators.manage" },
+  // Backoffice Step 5.1: subscriptions and their actions.
+  { method: "GET", path: "/api/v1/admin/users/:id/subscription", permission: "billing.read" },
+  { method: "GET", path: "/api/v1/admin/subscriptions", permission: "billing.read" },
+  { method: "POST", path: "/api/v1/admin/subscriptions/:id/cancel", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/subscriptions/:id/change-plan", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/subscriptions/:id/clear-dispute", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/refund-approvals", permission: "billing.manage" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },
@@ -67,5 +78,12 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/costs/unit-economics", permission: "costs.read" },
   { method: "GET", path: "/api/v1/admin/costs/top-accounts", permission: "costs.accounts" },
   { method: "GET", path: "/api/v1/admin/users/:id/costs", permission: "costs.accounts" },
+  // Backoffice Step 5.2: credits, history, usage and adjustments.
+  { method: "GET", path: "/api/v1/admin/users/:id/credits", permission: "credits.read" },
+  { method: "POST", path: "/api/v1/admin/users/:id/credits/adjust", permission: "credits.adjust" },
+  { method: "GET", path: "/api/v1/admin/users/:id/credit-history", permission: "credits.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/usage/summary", permission: "credits.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/usage/timeseries", permission: "credits.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/usage/by-member", permission: "credits.read" },
   { method: "GET", path: "/api/v1/admin/usage/snapshot", permission: "costs.read" },
 ];

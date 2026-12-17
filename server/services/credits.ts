@@ -799,7 +799,15 @@ export async function adjust(
   delta: number | { plan?: number; topup?: number },
   reason: string,
   key: string,
-  adminId?: string
+  adminId?: string,
+  options: {
+    /**
+     * Backoffice Step 5.2: runs inside the adjustment's transaction once the
+     * ledger row exists (not on a replay of `key`), e.g. to write the audit row
+     * atomically with the change.
+     */
+    afterInTx?: (tx: Prisma.TransactionClient, ledgerId: string) => Promise<void>;
+  } = {}
 ): Promise<BalanceResult> {
   const existing = await db.creditLedger.findUnique({
     where: { idempotencyKey: key },
@@ -883,7 +891,7 @@ export async function adjust(
         throw Errors.badRequest("Adjustment would result in negative balance");
       }
 
-      await tx.creditLedger.create({
+      const ledger = await tx.creditLedger.create({
         data: {
           accountId,
           type: "ADJUST",
@@ -895,7 +903,9 @@ export async function adjust(
           reason,
           idempotencyKey: key,
         },
+        select: { id: true },
       });
+      if (options.afterInTx) await options.afterInTx(tx, ledger.id);
 
       return {
         planBalance: row.plan_balance,

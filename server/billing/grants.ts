@@ -284,3 +284,18 @@ export async function ensureCurrentGrantForUser(userId: string, now: Date = new 
   if (!acc) return { action: "none", resetsAt: null };
   return ensureCurrentGrant(acc.id, now);
 }
+
+/**
+ * Backoffice Step 5.2: what `ensureCurrentGrant` would do now, **without doing
+ * it** (admin reads change nothing). Null when the person has no credit account.
+ */
+export async function previewGrantForUser(
+  userId: string,
+  now: Date = new Date()
+): Promise<{ decision: GrantDecision; resetsAt: Date | null } | null> {
+  const acc = await db.creditAccount.findUnique({ where: { userId }, select: { id: true } });
+  if (!acc) return null;
+  const loaded = await loadState(acc.id);
+  if (!loaded) return null;
+  return decideGrant(loaded.state, now);
+}

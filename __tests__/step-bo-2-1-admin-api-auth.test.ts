@@ -57,6 +57,8 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/reset-two-factor")) return { path: p, body: JSON.stringify({ identityCheck: "Matched the billing email" }) };
   if (entry.path.endsWith("/rename-username")) return { path: p, body: JSON.stringify({ username: `renamed_${sfx}` }) };
   if (entry.path.endsWith("/features/:key")) return { path: p, body: JSON.stringify({ enabled: true }) };
+  // Backoffice Step 5.2.
+  if (entry.path.endsWith("/credits/adjust")) return { path: p, body: JSON.stringify({ delta: 1, reason: "support gesture", category: "support_gesture" }) };
   // Backoffice Step 4.5.
   if (entry.method === "PATCH" && entry.path.endsWith("/support-tickets/:id")) return { path: p, body: JSON.stringify({ status: "IN_PROGRESS" }) };
   // Backoffice Step 4.7.
@@ -66,6 +68,14 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.method === "DELETE" && entry.path.endsWith("/blocked-domains")) {
     return { path: p, body: JSON.stringify({ domain: `bo21-blocked-${sfx}.invalid` }) };
   }
+  // Backoffice Step 4.6.
+  if (entry.path.endsWith("/member-limit-grace/extend")) return { path: p, body: JSON.stringify({ days: 7, reason: "support extension" }) };
+  if (entry.path.endsWith("/member-limit-grace/restore")) return { path: p, body: JSON.stringify({ reason: "support restore" }) };
+  // Backoffice Step 5.1.
+  if (entry.path.endsWith("/subscriptions/:id/cancel")) return { path: p, body: JSON.stringify({ when: "period_end" }) };
+  if (entry.path.endsWith("/change-plan")) return { path: p, body: JSON.stringify({ plan: "PRO", interval: "month", proration: "none", creditsAction: "none" }) };
+  if (entry.path.endsWith("/clear-dispute")) return { path: p, body: JSON.stringify({ status: "ACTIVE" }) };
+  if (entry.path.endsWith("/refund-approvals")) return { path: p, body: JSON.stringify({ subscriptionId: "sub-none", amountCents: 499, note: "first purchase" }) };
   return { path: p };
 }
 

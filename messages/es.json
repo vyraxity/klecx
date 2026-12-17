@@ -2512,6 +2512,17 @@
       "domain_already_blocked": "Este dominio ya está bloqueado.",
       "domain_built_in": "Los dominios bloqueados integrados no se pueden quitar aquí.",
       "domain_not_found": "Este dominio no está en la lista de bloqueados.",
+      "approval_required": "Este ajuste de créditos necesita la aprobación de otro miembro del equipo.",
+      "approval_mismatch": "El ajuste de créditos aprobado es distinto de este.",
+      "insufficient_balance": "El saldo es menor que los créditos que se quieren quitar.",
+      "idempotency_key_required": "Esta solicitud necesita una clave de idempotencia.",
+      "idempotency_key_reused": "Esta clave de idempotencia ya se usó para otra solicitud.",
+      "reason_required": "Indica un motivo.",
+      "not_cancellable": "Esta suscripción no se puede cancelar al final del periodo.",
+      "subscription_ended": "Esta suscripción ya terminó.",
+      "subscription_not_active": "Solo una suscripción activa puede cambiar de plan.",
+      "invalid_credit_change": "El cambio de créditos no es válido.",
+      "not_disputed": "Esta suscripción no tiene una disputa abierta.",
       "last_sign_in_method": "Es tu única forma de iniciar sesión, así que no se puede quitar.",
       "no_password": "Tu cuenta todavía no tiene contraseña.",
       "same_password": "La nueva contraseña debe ser distinta de la actual.",
@@ -2563,7 +2574,10 @@
       "account_purged": "Esta cuenta ya se borró.",
       "purge_started": "Se empezó a borrar esta cuenta, así que no se puede restaurar.",
       "restore_window_over": "El plazo para restaurar esta cuenta ha terminado.",
-      "export_not_failed": "Solo se puede volver a generar una exportación que falló."
+      "export_not_failed": "Solo se puede volver a generar una exportación que falló.",
+      "grace_already_enforced": "Este periodo de gracia ya se aplicó; restaura a los miembros en su lugar.",
+      "grace_active": "El periodo de gracia sigue en curso y el propietario sigue por encima de su límite; amplíalo en su lugar.",
+      "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo."
     }
   },
   "Gates": {

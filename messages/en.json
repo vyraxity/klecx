@@ -2512,6 +2512,17 @@
       "domain_already_blocked": "This domain is already blocked.",
       "domain_built_in": "Built-in blocked domains can't be removed here.",
       "domain_not_found": "This domain isn't on the blocked list.",
+      "approval_required": "This credit adjustment needs a second staff member's approval.",
+      "approval_mismatch": "The approved credit adjustment is different from this one.",
+      "insufficient_balance": "The balance is smaller than the credits to remove.",
+      "idempotency_key_required": "This request needs an idempotency key.",
+      "idempotency_key_reused": "This idempotency key was already used for another request.",
+      "reason_required": "A reason is required.",
+      "not_cancellable": "This subscription can't be cancelled at the end of the period.",
+      "subscription_ended": "This subscription has already ended.",
+      "subscription_not_active": "Only an active subscription can change plan.",
+      "invalid_credit_change": "The credit change isn't valid.",
+      "not_disputed": "This subscription isn't disputed.",
       "last_sign_in_method": "This is your only way to sign in, so it can't be removed.",
       "no_password": "Your account has no password yet.",
       "same_password": "The new password must be different from the current one.",
@@ -2563,7 +2574,10 @@
       "account_purged": "This account was already erased.",
       "purge_started": "An erase of this account was started, so it can't be restored.",
       "restore_window_over": "The restore period for this account is over.",
-      "export_not_failed": "Only a failed export can be run again."
+      "export_not_failed": "Only a failed export can be run again.",
+      "grace_already_enforced": "This grace period has already been enforced; restore members instead.",
+      "grace_active": "The grace period is still running and the owner is still over their limit; extend it instead.",
+      "grace_changed": "The grace period changed in the meantime. Reload and try again."
     }
   },
   "Gates": {

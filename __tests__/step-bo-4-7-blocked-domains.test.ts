@@ -20,7 +20,9 @@ import { env } from "@/server/env";
 import { auth } from "@/server/auth/auth";
 import {
   BLOCKED_DOMAIN_CACHE_MS,
+  BLOCKED_DOMAIN_RETRY_MS,
   DISPOSABLE_EMAIL_DOMAINS,
+  resetBlockedDomainsCacheForTesting,
   invalidateBlockedDomainsCache,
   isBlockedEmail,
   isDisposableEmail,
@@ -45,6 +47,7 @@ const sfx = Date.now().toString().slice(-7);
 const D1 = `throwaway-${sfx}.invalid`;
 const D2 = `spambox-${sfx}.invalid`;
 const D3 = `signup-test-${sfx}.invalid`;
+const D4 = `retry-${sfx}.invalid`;
 const AUDIENCE = "klecx-local";
 const key = newTestSigningKey("bo47-key");
 const mutableEnv = env as { -readonly [K in keyof typeof env]: (typeof env)[K] };
@@ -105,8 +108,8 @@ beforeAll(() => {
 afterAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
-  await db.blockedEmailDomain.deleteMany({ where: { domain: { in: [D1, D2, D3] } } });
-  await db.auditLog.deleteMany({ where: { targetId: { in: [D1, D2, D3] } } });
+  await db.blockedEmailDomain.deleteMany({ where: { domain: { in: [D1, D2, D3, D4] } } });
+  await db.auditLog.deleteMany({ where: { targetId: { in: [D1, D2, D3, D4] } } });
   await db.user.deleteMany({ where: { email: { endsWith: `@${D3}` } } });
   await db.user.deleteMany({ where: { email: `outage-${sfx}@example.com` } });
   invalidateBlockedDomainsCache();
@@ -114,8 +117,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   resetInMemoryRateLimits();
-  invalidateBlockedDomainsCache();
-  await db.blockedEmailDomain.deleteMany({ where: { domain: { in: [D1, D2, D3] } } });
+  resetBlockedDomainsCacheForTesting();
+  await db.blockedEmailDomain.deleteMany({ where: { domain: { in: [D1, D2, D3, D4] } } });
 });
 
 describe("Backoffice Step 4.7 — domain normalization and built-in checks", () => {
@@ -194,6 +197,67 @@ describe("Backoffice Step 4.7 — table lookup, 60 s cache, and outage fallback"
     } finally {
       findSpy.mockRestore();
     }
+  });
+});
+
+describe("Backoffice Step 4.7 — review fixes: outage keeps the last list, retries after 10 s", () => {
+  it("keeps the domains it already knew during an outage and doesn't read the table on every call", async () => {
+    await db.blockedEmailDomain.create({ data: { domain: D1, reason: "known", addedByAdminId: "adm_1" } });
+    expect(await isBlockedEmail(`u@${D1}`)).toBe(true);
+
+    const start = Date.now();
+    const nowSpy = jest.spyOn(Date, "now").mockReturnValue(start + BLOCKED_DOMAIN_CACHE_MS + 1_000);
+    const findSpy = jest.spyOn(db.blockedEmailDomain, "findMany").mockRejectedValue(new Error("db outage"));
+    try {
+      // Cache expired, the table fails: the last known list still blocks D1.
+      expect(await isBlockedEmail(`u@${D1}`)).toBe(true);
+      expect(await isBlockedEmail("legit@example.com")).toBe(false);
+      expect(findSpy).toHaveBeenCalledTimes(1);
+
+      // Within the retry delay: no new read.
+      nowSpy.mockReturnValue(start + BLOCKED_DOMAIN_CACHE_MS + 1_000 + BLOCKED_DOMAIN_RETRY_MS - 1_000);
+      expect(await isBlockedEmail(`u@${D1}`)).toBe(true);
+      expect(findSpy).toHaveBeenCalledTimes(1);
+
+      // After it: tries again.
+      nowSpy.mockReturnValue(start + BLOCKED_DOMAIN_CACHE_MS + 1_000 + BLOCKED_DOMAIN_RETRY_MS + 1_000);
+      expect(await isBlockedEmail(`u@${D1}`)).toBe(true);
+      expect(findSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      findSpy.mockRestore();
+      nowSpy.mockRestore();
+    }
+  });
+});
+
+describe("Backoffice Step 4.7 — review fixes: parent domains and retries", () => {
+  it("refuses a subdomain of a built-in or already blocked domain", async () => {
+    await expect(
+      addBlockedDomain(adminWithPerm, { domain: "inbox.mailinator.com", reason: "covered already" })
+    ).rejects.toMatchObject({ status: 409, code: "domain_already_built_in" });
+
+    await addBlockedDomain({ ...adminWithPerm, idempotencyKey: `idem_parent_${sfx}` }, { domain: D1, reason: "parent" });
+    await expect(
+      addBlockedDomain({ ...adminWithPerm, idempotencyKey: `idem_child_${sfx}` }, { domain: `mail.${D1}`, reason: "child" })
+    ).rejects.toMatchObject({ status: 409, code: "domain_already_blocked" });
+  });
+
+  it("answers a retry with the same idempotency key with the first result", async () => {
+    const actor = { ...adminWithPerm, idempotencyKey: `idem_retry_add_${sfx}` };
+    const first = await addBlockedDomain(actor, { domain: D4, reason: "retry test" });
+    expect(await addBlockedDomain(actor, { domain: D4, reason: "retry test" })).toEqual(first);
+    // Another key is a new request: already blocked.
+    await expect(
+      addBlockedDomain({ ...adminWithPerm, idempotencyKey: `idem_other_${sfx}` }, { domain: D4, reason: "again" })
+    ).rejects.toMatchObject({ status: 409, code: "domain_already_blocked" });
+
+    const remover = { ...adminWithPerm, idempotencyKey: `idem_retry_del_${sfx}` };
+    expect(await removeBlockedDomain(remover, { domain: D4 })).toEqual({ ok: true, domain: D4 });
+    expect(await removeBlockedDomain(remover, { domain: D4 })).toEqual({ ok: true, domain: D4 });
+    await expect(
+      removeBlockedDomain({ ...adminWithPerm, idempotencyKey: `idem_other_del_${sfx}` }, { domain: D4 })
+    ).rejects.toMatchObject({ status: 404, code: "domain_not_found" });
+    expect(await db.auditLog.count({ where: { targetId: D4 } })).toBe(2);
   });
 });
 

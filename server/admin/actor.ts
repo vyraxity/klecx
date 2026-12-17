@@ -32,6 +32,18 @@ export type AdminActor = {
    * for that person only. Never set on the dev-cookie path.
    */
   ipReveal?: { subject: string; approvalId: string };
+  /**
+   * Backoffice Step 5.2 (claim `credits`): the admin's credit-adjustment limits
+   * (per adjustment and per UTC day; null = none without approval) and, for an
+   * adjustment a second staff member approved, the approval id and the exact
+   * approved delta. Only `POST /users/:id/credits/adjust` reads it. Absent on
+   * the dev-cookie path (`DEV_COOKIE_CREDIT_LIMIT` applies there).
+   */
+  creditAdjust?: {
+    limit: number | null;
+    dailyLimit: number | null;
+    approval?: { id: string; delta: number };
+  };
   /** The Klecx account behind a dev-cookie admin (never set for a token). */
   userId?: string;
 };

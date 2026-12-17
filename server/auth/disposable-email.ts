@@ -112,35 +112,80 @@ export function isDisposableEmail(email: string): boolean {
 
 let cache: { at: number; domains: ReadonlySet<string> } | null = null;
 let inflight: Promise<ReadonlySet<string>> | null = null;
+/** Last list read successfully: kept through a table outage (review fix). */
+let lastKnown: ReadonlySet<string> = new Set<string>();
+/** Bumped by every invalidation, so a read that started before a change can't cache the old list. */
+let generation = 0;
+
+/** After a failed read, wait this long before trying the table again (review fix: no read per sign-up during an outage). */
+export const BLOCKED_DOMAIN_RETRY_MS = 10_000;
+/** A sign-up never waits longer than this for the table (review fix). */
+export const BLOCKED_DOMAIN_READ_TIMEOUT_MS = 2_000;
 
 /**
  * Load admin-blocked domains from `blocked_email_domains`, cached for 60 s per
- * server instance. If the table cannot be read, log a warning and fall back to
- * an empty set so a database hiccup never blocks legitimate sign-ups.
+ * server instance. If the table cannot be read (or takes longer than 2 s), log
+ * a warning and use the last list read successfully (empty after a cold
+ * start), retrying after 10 s, so a database hiccup never blocks legitimate
+ * sign-ups and never forgets domains already known.
  */
 async function loadAdminBlockedDomains(): Promise<ReadonlySet<string>> {
   if (cache && Date.now() - cache.at < BLOCKED_DOMAIN_CACHE_MS) {
     return cache.domains;
   }
-  inflight ??= (async () => {
+  if (inflight) return inflight;
+  let pending: Promise<ReadonlySet<string>> | null = null;
+  pending = (async () => {
+    const startedAt = generation;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const rows = await db.blockedEmailDomain.findMany({ select: { domain: true } });
+      const read = db.blockedEmailDomain.findMany({ select: { domain: true } });
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("blocked domains read timed out")), BLOCKED_DOMAIN_READ_TIMEOUT_MS);
+      });
+      read.catch(() => undefined); // a late failure after the timeout isn't unhandled
+      const rows = await Promise.race([read, timeout]);
       const domains: ReadonlySet<string> = new Set(rows.map((r) => r.domain));
-      cache = { at: Date.now(), domains };
+      if (startedAt === generation) {
+        cache = { at: Date.now(), domains };
+        lastKnown = domains;
+      }
       return domains;
     } catch (err) {
-      log.warn({ err: errInfo(err) }, "blocked domains: could not read table; falling back to built-in list");
-      return new Set<string>();
+      log.warn({ err: errInfo(err) }, "blocked domains: could not read table; using the last known list");
+      if (startedAt === generation) {
+        // Try again after BLOCKED_DOMAIN_RETRY_MS instead of on every sign-up.
+        cache = { at: Date.now() - BLOCKED_DOMAIN_CACHE_MS + BLOCKED_DOMAIN_RETRY_MS, domains: lastKnown };
+      }
+      return lastKnown;
     } finally {
-      inflight = null;
+      if (timer) clearTimeout(timer);
+      if (inflight === pending) inflight = null;
     }
   })();
-  return inflight;
+  inflight = pending;
+  return pending;
 }
 
 /** Drop the in-process blocked-domain cache (called after admin add/remove and in tests). */
 export function invalidateBlockedDomainsCache(): void {
   cache = null;
+  inflight = null;
+  generation += 1;
+}
+
+/** Tests only: also forget the last known list. */
+export function resetBlockedDomainsCacheForTesting(): void {
+  invalidateBlockedDomainsCache();
+  lastKnown = new Set<string>();
+}
+
+/** The blocked domain (built-in or admin-added) that covers `domain` or one of its parents, or null. */
+export async function blockingDomainFor(domain: string): Promise<{ domain: string; builtIn: boolean } | null> {
+  const builtIn = matchDomainInSet(domain, DISPOSABLE_EMAIL_DOMAINS);
+  if (builtIn) return { domain: builtIn, builtIn: true };
+  const admin = matchDomainInSet(domain, await loadAdminBlockedDomains());
+  return admin ? { domain: admin, builtIn: false } : null;
 }
 
 /**
