@@ -2564,7 +2564,9 @@
       "purge_started": "An erase of this account was started, so it can't be restored.",
       "restore_window_over": "The restore period for this account is over.",
       "export_not_failed": "Only a failed export can be run again.",
-      "grace_already_enforced": "This grace period has already been enforced; restore members instead."
+      "grace_already_enforced": "This grace period has already been enforced; restore members instead.",
+      "grace_active": "The grace period is still running and the owner is still over their limit; extend it instead.",
+      "grace_changed": "The grace period changed in the meantime. Reload and try again."
     }
   },
   "Gates": {

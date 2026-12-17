@@ -136,11 +136,38 @@ export async function adminExtendMemberLimitGrace(
   if (!user) throw Errors.notFound("User");
   if (user.deletedAt) throw Errors.conflict("This account is deleted", "account_deleted");
 
+  // A retried request (same Idempotency-Key) answers what the first one did
+  // instead of adding the days twice.
+  if (admin.idempotencyKey) {
+    const earlier = await db.auditLog.findFirst({
+      where: {
+        action: "ADMIN_EXTEND_MEMBER_LIMIT_GRACE",
+        targetId: ownerId,
+        metadata: { path: ["idempotencyKey"], equals: admin.idempotencyKey },
+      },
+      select: { metadata: true },
+    });
+    const meta = earlier?.metadata as Record<string, unknown> | null | undefined;
+    if (meta) {
+      const limit = typeof meta.limit === "number" ? meta.limit : null;
+      if (limit !== null) {
+        return {
+          ownerId,
+          limit,
+          previousGraceEndsAt: String(meta.previousGraceEndsAt),
+          graceEndsAt: String(meta.graceEndsAt),
+          daysAdded: Number(meta.days),
+        };
+      }
+    }
+  }
+
   const result = await extendGrace(ownerId, input.days);
 
   await db.auditLog.create({
     data: adminAuditData(admin, "ADMIN_EXTEND_MEMBER_LIMIT_GRACE", ownerId, {
       days: result.daysAdded,
+      limit: result.limit,
       previousGraceEndsAt: result.previousGraceEndsAt.toISOString(),
       graceEndsAt: result.graceEndsAt.toISOString(),
       reason,
@@ -174,11 +201,26 @@ export async function adminRestoreMemberLimit(
   if (user.deletedAt) throw Errors.conflict("This account is deleted", "account_deleted");
 
   const [grace, suspendedCount] = await Promise.all([
-    db.memberLimitGrace.findUnique({ where: { ownerId }, select: { id: true } }),
+    db.memberLimitGrace.findUnique({ where: { ownerId }, select: { id: true, enforcedAt: true } }),
     countPlanLimitSuspendedCollaborators(ownerId),
   ]);
   if (!grace && suspendedCount === 0) {
     throw Errors.notFound("Collaborator-limit grace period");
+  }
+  // `restoreWithinLimit()` deletes the grace row. While a grace is still
+  // running and the owner is still over their limit, that would cancel it:
+  // nobody would ever be suspended. Extend it instead.
+  if (grace && grace.enforcedAt === null) {
+    const [entitlements, collaborators] = await Promise.all([
+      getEntitlements(ownerId),
+      getOwnerCollaborators(ownerId),
+    ]);
+    if (collaborators.keys.size > entitlements.limits.members) {
+      throw Errors.conflict(
+        "The grace period is still running and the owner is still over their limit; extend it instead",
+        "grace_active"
+      );
+    }
   }
 
   const { restoredCount } = await restoreWithinLimit(ownerId);

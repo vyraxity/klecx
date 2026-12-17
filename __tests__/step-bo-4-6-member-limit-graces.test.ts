@@ -21,6 +21,7 @@ import {
   countPlanLimitSuspendedCollaborators,
   extendGrace,
   enforceMemberLimit,
+  restoreWithinLimit,
   startOverLimitGrace,
 } from "@/server/services/member-limits";
 import {
@@ -395,7 +396,54 @@ describe("Backoffice Step 4.6 — admin HTTP routes", () => {
       }),
       { params: Promise.resolve({ id: ownerActiveId }) }
     );
-    expect(restoreRes.status).toBe(200);
-    expect((await restoreRes.json()).data).toEqual({ ownerId: ownerActiveId, restoredCount: 0 });
+    // The grace is still running and the owner is still over the limit:
+    // restoring would delete the grace row and nobody would ever be suspended.
+    expect(restoreRes.status).toBe(409);
+    expect((await restoreRes.json()).error.code).toBe("grace_active");
+    expect(await db.memberLimitGrace.findUnique({ where: { ownerId: ownerActiveId } })).not.toBeNull();
+  });
+});
+
+describe("Backoffice Step 4.6 — review fixes", () => {
+  it("doesn't overwrite a grace the enforcement job claimed after the read (409 grace_changed)", async () => {
+    const real = await db.memberLimitGrace.findUnique({ where: { ownerId: ownerActiveId } });
+    const stale = { ...real!, graceEndsAt: new Date(real!.graceEndsAt.getTime() - DAY_MS) };
+    const spy = jest.spyOn(db.memberLimitGrace, "findUnique").mockResolvedValueOnce(stale as never);
+    try {
+      await expect(extendGrace(ownerActiveId, 3)).rejects.toMatchObject({ status: 409, code: "grace_changed" });
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await db.memberLimitGrace.findUnique({ where: { ownerId: ownerActiveId } });
+    expect(after!.graceEndsAt.getTime()).toBe(real!.graceEndsAt.getTime());
+  });
+
+  it("a retried extend with the same Idempotency-Key adds the days once", async () => {
+    const admin = makeAdmin(["collaborators.manage"], { idempotencyKey: `idem_bo46_${sfx}` });
+    const first = await adminExtendMemberLimitGrace(admin, ownerActiveId, { days: 4, reason: "retried request" });
+    const second = await adminExtendMemberLimitGrace(admin, ownerActiveId, { days: 4, reason: "retried request" });
+    expect(second).toEqual(first);
+    const row = await db.memberLimitGrace.findUnique({ where: { ownerId: ownerActiveId } });
+    expect(row!.graceEndsAt.toISOString()).toBe(first.graceEndsAt);
+    expect(
+      await db.auditLog.count({
+        where: { targetId: ownerActiveId, action: "ADMIN_EXTEND_MEMBER_LIMIT_GRACE", metadata: { path: ["idempotencyKey"], equals: `idem_bo46_${sfx}` } },
+      })
+    ).toBe(1);
+  });
+
+  it("restoreWithinLimit() never lifts an account-deletion suspension", async () => {
+    const ws = await db.workspace.create({
+      data: { id: `bo46_ws_none_${sfx}`, ownerId: ownerNoGraceId, title: "No Grace Workspace" },
+    });
+    await db.workspaceMember.create({
+      data: { workspaceId: ws.id, userId: memberDeletedId, role: "VIEWER", invitedById: ownerNoGraceId, suspendedAt: new Date(), suspendedReason: "account_deleted" },
+    });
+    expect(await countPlanLimitSuspendedCollaborators(ownerNoGraceId)).toBe(0);
+    const { restoredCount } = await restoreWithinLimit(ownerNoGraceId, 3);
+    expect(restoredCount).toBe(0);
+    const row = await db.workspaceMember.findFirst({ where: { workspaceId: ws.id, userId: memberDeletedId } });
+    expect(row!.suspendedAt).not.toBeNull();
+    expect(row!.suspendedReason).toBe("account_deleted");
   });
 });

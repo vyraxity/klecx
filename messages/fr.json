@@ -2564,7 +2564,9 @@
       "purge_started": "L'effacement de ce compte a commencé : il ne peut plus être restauré.",
       "restore_window_over": "Le délai de restauration de ce compte est passé.",
       "export_not_failed": "Seul un export qui a échoué peut être relancé.",
-      "grace_already_enforced": "Cette période de grâce a déjà été appliquée ; restaurez plutôt les membres."
+      "grace_already_enforced": "Cette période de grâce a déjà été appliquée ; restaurez plutôt les membres.",
+      "grace_active": "La période de grâce est toujours en cours et le propriétaire dépasse encore sa limite ; prolongez-la plutôt.",
+      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez."
     }
   },
   "Gates": {

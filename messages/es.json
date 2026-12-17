@@ -2564,7 +2564,9 @@
       "purge_started": "Se empezó a borrar esta cuenta, así que no se puede restaurar.",
       "restore_window_over": "El plazo para restaurar esta cuenta ha terminado.",
       "export_not_failed": "Solo se puede volver a generar una exportación que falló.",
-      "grace_already_enforced": "Este periodo de gracia ya se aplicó; restaura a los miembros en su lugar."
+      "grace_already_enforced": "Este periodo de gracia ya se aplicó; restaura a los miembros en su lugar.",
+      "grace_active": "El periodo de gracia sigue en curso y el propietario sigue por encima de su límite; amplíalo en su lugar.",
+      "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo."
     }
   },
   "Gates": {
