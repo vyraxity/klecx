@@ -14,6 +14,15 @@ export const PAID_PLANS = ["LITE", "STANDARD", "PRO"] as const satisfies readonl
 export type BillingInterval = "month" | "year";
 export const BILLING_INTERVALS = ["month", "year"] as const satisfies readonly BillingInterval[];
 
+/**
+ * How a plan change is billed (Backoffice Step 5.1; Creem's `update_behavior`):
+ * - `charge_immediately`: the prorated difference is charged now (the person's own upgrades);
+ * - `charge_next_invoice`: the prorated difference is added to the next invoice;
+ * - `none`: no proration and no charge now; the new price applies from the next period.
+ */
+export type PlanChangeProration = "charge_immediately" | "charge_next_invoice" | "none";
+export const PLAN_CHANGE_PRORATIONS = ["charge_immediately", "charge_next_invoice", "none"] as const satisfies readonly PlanChangeProration[];
+
 export type CreateCheckoutInput = {
   userId: string;
   /** Prefills the checkout. Ignored when `customerId` is given (the provider takes one or the other). */
@@ -95,10 +104,15 @@ export interface BillingProvider {
   cancelSubscription(subscriptionId: string, options: { atPeriodEnd: boolean }): Promise<void>;
   /** Undoes a scheduled cancellation (Step 8.5). */
   resumeSubscription(subscriptionId: string): Promise<void>;
-  /** Moves the subscription to another plan / interval now, charging the prorated difference (Step 8.5). */
+  /**
+   * Moves the subscription to another plan / interval (Step 8.5). By default the
+   * prorated difference is charged now; support may choose another proration
+   * (Backoffice Step 5.1).
+   */
   changeSubscriptionPlan(
     subscriptionId: string,
-    target: { plan: PaidPlanKey; interval: BillingInterval }
+    target: { plan: PaidPlanKey; interval: BillingInterval },
+    options?: { proration?: PlanChangeProration }
   ): Promise<void>;
   /**
    * Step 10.3 (`reconcile-billing`): the subscription as the provider has it

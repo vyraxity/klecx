@@ -54,6 +54,13 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/member-limit-graces", permission: "users.read" },
   { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/extend", permission: "collaborators.manage" },
   { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/restore", permission: "collaborators.manage" },
+  // Backoffice Step 5.1: subscriptions and their actions.
+  { method: "GET", path: "/api/v1/admin/users/:id/subscription", permission: "billing.read" },
+  { method: "GET", path: "/api/v1/admin/subscriptions", permission: "billing.read" },
+  { method: "POST", path: "/api/v1/admin/subscriptions/:id/cancel", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/subscriptions/:id/change-plan", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/subscriptions/:id/clear-dispute", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/refund-approvals", permission: "billing.manage" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },
