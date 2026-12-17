@@ -76,6 +76,8 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/change-plan")) return { path: p, body: JSON.stringify({ plan: "PRO", interval: "month", proration: "none", creditsAction: "none" }) };
   if (entry.path.endsWith("/clear-dispute")) return { path: p, body: JSON.stringify({ status: "ACTIVE" }) };
   if (entry.path.endsWith("/refund-approvals")) return { path: p, body: JSON.stringify({ subscriptionId: "sub-none", amountCents: 499, note: "first purchase" }) };
+  // Backoffice Step 5.5.
+  if (entry.path.endsWith("/billing-drifts/:id/dismiss")) return { path: p, body: JSON.stringify({ reason: "fixed in Creem" }) };
   return { path: p };
 }
 

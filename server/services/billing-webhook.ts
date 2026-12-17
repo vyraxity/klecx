@@ -124,6 +124,7 @@ export async function handleBillingWebhook(
 /**
  * Side effects after the commit. Each one is independent; a failure is logged and never fails the webhook.
  * An admin's re-run (Backoffice Step 5.3) skips the billing-inbox alerts: the admin sees the result.
+ * Also run after an admin's re-sync from the provider (Backoffice Step 5.5).
  */
 export async function runEffects(
   outcome: EventOutcome,

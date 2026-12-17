@@ -1508,4 +1508,40 @@ model BlockedEmailDomain {
   @@map("blocked_email_domains")
 }
 
+/// A subscription that differs from what the billing provider says (Backoffice
+/// Step 5.5, `ADMIN_CONSOLE.md` §23), written by the daily `reconcile-billing`
+/// job. At most one open row (`resolved_at` null) per subscription: later runs
+/// update it, and a run that finds the subscription back in step closes it
+/// (`cleared`). An admin re-syncs it from the provider (`resynced`) or
+/// dismisses it (`dismissed`). Both sides are stored as the job saw them; no
+/// amounts, no personal data. No foreign keys (kept as history).
+model BillingDrift {
+  id                        String    @id @default(uuid(7))
+  subscriptionId            String    @map("subscription_id")
+  userId                    String    @map("user_id")
+  providerSubscriptionId    String    @map("provider_subscription_id")
+  /// status | scheduled_cancel | cancel_flag | period_end | plan | missing_at_provider
+  reasons                   String[]
+  localStatus               SubStatus @map("local_status")
+  localPlan                 PlanKey   @map("local_plan")
+  localInterval             String    @map("local_interval")
+  localCancelAtPeriodEnd    Boolean   @map("local_cancel_at_period_end")
+  localPeriodEnd            DateTime? @map("local_period_end")
+  /// The provider's status word (`active`, `scheduled_cancel`…); null = the provider has no such subscription.
+  providerStatus            String?   @map("provider_status")
+  providerPlan              PlanKey?  @map("provider_plan")
+  providerInterval          String?   @map("provider_interval")
+  providerPeriodEnd         DateTime? @map("provider_period_end")
+  detectedAt                DateTime  @default(now()) @map("detected_at")
+  lastSeenAt                DateTime  @default(now()) @map("last_seen_at")
+  resolvedAt                DateTime? @map("resolved_at")
+  /// cleared | resynced | dismissed
+  resolution                String?
+  /// The backoffice admin who re-synced or dismissed it (not a Klecx user; no foreign key).
+  resolvedByAdminId         String?   @map("resolved_by_admin_id")
+  resolveReason             String?   @map("resolve_reason")
 
+  @@index([resolvedAt, detectedAt(sort: Desc)])
+  @@index([subscriptionId, resolvedAt])
+  @@map("billing_drifts")
+}

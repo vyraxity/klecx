@@ -247,6 +247,10 @@ const ROWS: Row[] = [
   { route: "admin/billing-events/[id]", method: "GET", params: () => ({ id: "evt-of-a" }), expect: [403] },
   { route: "admin/billing-events/[id]/rerun", method: "POST", params: () => ({ id: "evt-of-a" }), body: () => ({}), expect: [403] },
   { route: "admin/users/[id]/checkouts", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  // Backoffice Step 5.5: billing drifts.
+  { route: "admin/billing-drifts", method: "GET", expect: [403] },
+  { route: "admin/billing-drifts/[id]/resync", method: "POST", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/billing-drifts/[id]/dismiss", method: "POST", params: () => ({ id: A.id }), body: () => ({ reason: "testing" }), expect: [403] },
   { route: "admin/metrics", method: "GET", expect: [403] },
   { route: "admin/alerts", method: "GET", expect: [403] },
   { route: "admin/features", method: "GET", expect: [403] },

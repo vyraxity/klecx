@@ -2581,7 +2581,11 @@
       "event_already_matched": "Seul un événement de facturation qui ne correspond à personne peut être appliqué à une personne.",
       "provider_mismatch": "Cet événement de facturation vient d'un autre prestataire de paiement.",
       "payload_unreadable": "L'événement de facturation enregistré est illisible.",
-      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez."
+      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez.",
+      "drift_resolved": "Cet écart a déjà été résolu.",
+      "subscription_replaced": "La personne a désormais un autre abonnement. Ignorez plutôt cet écart.",
+      "missing_at_provider": "Le prestataire de paiement n'a pas cet abonnement.",
+      "unknown_provider_status": "Le prestataire de paiement indique un statut qui ne peut pas être appliqué."
     }
   },
   "Gates": {

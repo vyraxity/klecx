@@ -4,8 +4,7 @@ import { log, errInfo } from "@/server/log";
 import { ensureCurrentGrant } from "@/server/billing/grants";
 import { enforceEndedGrace } from "@/server/services/member-limits";
 import { getBillingProvider } from "@/server/billing/get-provider";
-import type { ProviderSubscriptionStatus } from "@/server/billing/provider";
-import type { SubStatus } from "@/server/db/generated/client";
+import { driftReasons, remotePlan } from "@/server/billing/drift";
 import type { JobResult } from "./runner";
 
 /** Stop starting new items after this long, so a run ends well inside the 300 s limit. */
@@ -84,29 +83,17 @@ export async function enforceMemberLimits(now: Date = new Date()): Promise<JobRe
   return { due: due.length, enforced, failed, more: due.length === 100 };
 }
 
-/** What our row should say for a provider status (as the webhook state machine maps it). */
-const PROVIDER_TO_LOCAL: Partial<Record<ProviderSubscriptionStatus, SubStatus>> = {
-  active: "ACTIVE",
-  scheduled_cancel: "ACTIVE",
-  trialing: "TRIALING",
-  past_due: "PAST_DUE",
-  unpaid: "PAST_DUE",
-  paused: "PAUSED",
-  canceled: "CANCELED",
-  expired: "EXPIRED",
-};
-
-/** Period ends further apart than this count as drift (time zones, clock skew). */
-const PERIOD_TOLERANCE_MS = 36 * 60 * 60_000;
-
 /**
  * `reconcile-billing` (daily): compares every live subscription (ACTIVE,
  * TRIALING, PAST_DUE) with what the provider says now, to catch missed
  * webhooks. **Detect only**: a drift is logged (our subscription id, both
- * statuses, never the person) and counted; the `billing_drift` alert emails
- * it and an admin resolves it (`ADMIN_CONSOLE.md` §23), because applying a
- * guessed state could grant or remove credits wrongly. DISPUTED rows are
- * skipped (an admin owns them). Does nothing while billing isn't configured.
+ * statuses, never the person), counted for the `billing_drift` alert and
+ * written to `billing_drifts` (Backoffice Step 5.5: one open row per
+ * subscription, updated by later runs; a run that finds it back in step
+ * closes it as `cleared`). An admin re-syncs or dismisses it in the
+ * backoffice (`ADMIN_CONSOLE.md` §23), because applying a guessed state could
+ * grant or remove credits wrongly. DISPUTED rows are skipped (an admin owns
+ * them). Does nothing while billing isn't configured.
  */
 export async function reconcileBilling(opts: { userIds?: string[] } = {}): Promise<JobResult> {
   const provider = getBillingProvider();
@@ -118,12 +105,27 @@ export async function reconcileBilling(opts: { userIds?: string[] } = {}): Promi
       providerSubscriptionId: { not: null },
       ...(opts.userIds ? { userId: { in: opts.userIds } } : {}),
     },
-    select: { id: true, status: true, cancelAtPeriodEnd: true, currentPeriodEnd: true, providerSubscriptionId: true },
+    select: {
+      id: true,
+      userId: true,
+      status: true,
+      plan: true,
+      interval: true,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: true,
+      providerSubscriptionId: true,
+    },
     orderBy: { updatedAt: "asc" },
     take: 500,
   });
+  const open = await db.billingDrift.findMany({
+    where: { resolvedAt: null, subscriptionId: { in: subs.map((s) => s.id) } },
+    select: { id: true, subscriptionId: true },
+  });
+  const openBySub = new Map(open.map((d) => [d.subscriptionId, d.id]));
   let checked = 0;
   let drift = 0;
+  let cleared = 0;
   let failed = 0;
   let more = false;
   for (const sub of subs) {
@@ -134,33 +136,47 @@ export async function reconcileBilling(opts: { userIds?: string[] } = {}): Promi
     checked++;
     try {
       const remote = await provider.getSubscription(sub.providerSubscriptionId!);
-      const reasons: string[] = [];
-      if (!remote) {
-        reasons.push("missing_at_provider");
-      } else {
-        const expected = PROVIDER_TO_LOCAL[remote.status];
-        if (expected && expected !== sub.status) reasons.push("status");
-        if (remote.status === "scheduled_cancel" && !sub.cancelAtPeriodEnd) reasons.push("scheduled_cancel");
-        if (remote.status === "active" && sub.cancelAtPeriodEnd) reasons.push("cancel_flag");
-        if (
-          remote.currentPeriodEnd &&
-          sub.currentPeriodEnd &&
-          Math.abs(remote.currentPeriodEnd.getTime() - sub.currentPeriodEnd.getTime()) > PERIOD_TOLERANCE_MS
-        ) {
-          reasons.push("period_end");
-        }
-      }
+      const reasons = driftReasons(sub, remote, provider);
+      const openId = openBySub.get(sub.id);
       if (reasons.length > 0) {
         drift++;
         log.warn(
           { job: "reconcile-billing", subscriptionId: sub.id, local: sub.status, remote: remote?.status ?? null, reasons },
           "billing drift"
         );
+        const plan = remotePlan(remote, provider);
+        const fields = {
+          reasons,
+          localStatus: sub.status,
+          localPlan: sub.plan,
+          localInterval: sub.interval,
+          localCancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          localPeriodEnd: sub.currentPeriodEnd,
+          providerStatus: remote?.status ?? null,
+          providerPlan: plan?.plan ?? null,
+          providerInterval: plan?.interval ?? null,
+          providerPeriodEnd: remote?.currentPeriodEnd ?? null,
+          lastSeenAt: new Date(),
+        };
+        if (openId) {
+          await db.billingDrift.update({ where: { id: openId }, data: fields });
+        } else {
+          await db.billingDrift.create({
+            data: { ...fields, subscriptionId: sub.id, userId: sub.userId, providerSubscriptionId: sub.providerSubscriptionId! },
+          });
+        }
+      } else if (openId) {
+        // Back in step (a late webhook, or a fix at the provider): nothing left to do.
+        await db.billingDrift.updateMany({
+          where: { id: openId, resolvedAt: null },
+          data: { resolvedAt: new Date(), resolution: "cleared" },
+        });
+        cleared++;
       }
     } catch (err) {
       failed++;
       log.error({ job: "reconcile-billing", err: errInfo(err) }, "provider lookup failed");
     }
   }
-  return { configured: true, checked, drift, failed, more: more || subs.length === 500 };
+  return { configured: true, checked, drift, cleared, failed, more: more || subs.length === 500 };
 }

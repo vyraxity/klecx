@@ -21,7 +21,7 @@ Klecx's housekeeping runs as **jobs**: small, idempotent tasks that a scheduler 
 | `refresh-credit-periods` | day | `ensureCurrentGrant()` for every account on a paid allowance: credits of ended plans expire and yearly subscribers get their monthly allowance, even if they never come back. |
 | `purge-support-screenshots` | day | Support screenshots older than 90 days (Privacy Policy). |
 | `purge-speech-cache` | day | Read-aloud audio not played for 90 days (a replay just generates it again). |
-| `reconcile-billing` | day | Compares live subscriptions with Creem and reports differences (missed webhooks) in the logs and the `billing_drift` alert. Detects only; an admin fixes (`ADMIN_CONSOLE.md` §23). Does nothing while billing isn't configured. |
+| `reconcile-billing` | day | Compares live subscriptions with Creem and reports differences (missed webhooks) in the logs, the `billing_drift` alert and the `billing_drifts` table (one open row per subscription, closed by a later run once back in step; Backoffice Step 5.5). Detects only; an admin re-syncs or dismisses it in the backoffice (`ADMIN_CONSOLE.md` §23). Does nothing while billing isn't configured. |
 | `prune-job-runs` | day | Job history older than 30 days. |
 
 Not built from the guide: `reconcile-usage` (there is no `UsageDaily` table to reconcile: the usage pages read the credit ledger directly, Step 9.3).

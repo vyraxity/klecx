@@ -2581,7 +2581,11 @@
       "event_already_matched": "Solo un evento de facturación que no coincidió con nadie puede aplicarse a una persona.",
       "provider_mismatch": "Este evento de facturación proviene de otro proveedor de pagos.",
       "payload_unreadable": "No se puede leer el evento de facturación guardado.",
-      "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo."
+      "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo.",
+      "drift_resolved": "Esta diferencia ya se resolvió.",
+      "subscription_replaced": "La persona tiene ahora otra suscripción. Descarta esta diferencia.",
+      "missing_at_provider": "El proveedor de pagos no tiene esa suscripción.",
+      "unknown_provider_status": "El proveedor de pagos indica un estado que no se puede aplicar."
     }
   },
   "Gates": {
