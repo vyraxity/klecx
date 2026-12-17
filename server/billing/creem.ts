@@ -10,6 +10,7 @@ import {
   type BillingProvider,
   type NormalizedEvent,
   type PaidPlanKey,
+  type PlanChangeProration,
   type ProviderSubscriptionStatus,
 } from "@/server/billing/provider";
 
@@ -32,6 +33,16 @@ export const CREEM_LIVE_API_BASE = "https://api.creem.io";
 
 /** No retries: checkouts and cancellations are not idempotent. */
 export const CREEM_TIMEOUT_MS = 10_000;
+
+/**
+ * Creem's `update_behavior` for a plan change (docs.creem.io, "Upgrade
+ * subscription" and "Subscription upgrades", read 2026-12-17).
+ */
+export const CREEM_UPDATE_BEHAVIOR: Record<PlanChangeProration, string> = {
+  charge_immediately: "proration-charge-immediately",
+  charge_next_invoice: "proration-charge",
+  none: "proration-none",
+};
 
 export type CreemProductIds = Record<PaidPlanKey, Record<BillingInterval, string>>;
 
@@ -314,10 +325,10 @@ export function createCreemProvider(config: CreemConfig, fetchImpl: FetchLike = 
       await call("resume", `/v1/subscriptions/${encodeURIComponent(subscriptionId)}/resume`);
     },
 
-    async changeSubscriptionPlan(subscriptionId, target) {
+    async changeSubscriptionPlan(subscriptionId, target, options) {
       await call("change_plan", `/v1/subscriptions/${encodeURIComponent(subscriptionId)}/upgrade`, {
         product_id: creemProductId(config.products, target.plan, target.interval),
-        update_behavior: "proration-charge-immediately",
+        update_behavior: CREEM_UPDATE_BEHAVIOR[options?.proration ?? "charge_immediately"],
       });
     },
 

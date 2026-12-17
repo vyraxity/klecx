@@ -733,3 +733,100 @@ export const adminSetTicketStatusDto = z.object({
   /** False when the ticket already had that status (nothing written). */
   changed: z.boolean(),
 });
+
+// ── Backoffice Step 5.1: subscriptions ─────────────────────────────────────
+
+const adminSubscriptionDto = z.object({
+  id: z.string(),
+  userId: z.string(),
+  plan: planKey,
+  interval: z.enum(["month", "year"]),
+  status: z.string(),
+  currentPeriodStart: iso.nullable(),
+  currentPeriodEnd: iso.nullable(),
+  cancelAtPeriodEnd: z.boolean(),
+  providerCustomerId: z.string().nullable(),
+  providerSubscriptionId: z.string().nullable(),
+  lastEventAt: iso.nullable(),
+  createdAt: iso,
+  updatedAt: iso,
+  actions: z.object({
+    cancelAtPeriodEnd: z.boolean(),
+    cancelNow: z.boolean(),
+    changePlan: z.boolean(),
+    clearDispute: z.boolean(),
+  }),
+});
+
+const adminRefundEligibilityDto = z.object({
+  eligible: z.boolean(),
+  rule: z.enum(["first_purchase_14d", "renewal_7d", "error"]).nullable(),
+  creditsUsedPct: z.number().nullable(),
+  daysSincePayment: z.number().nullable(),
+  paymentNumber: z.number(),
+  previousRefunds: z.number(),
+  paidAt: iso.nullable(),
+});
+
+/** `GET /api/v1/admin/users/:id/subscription`. */
+export const adminUserSubscriptionDto = z.object({
+  userId: z.string(),
+  effectivePlan: planKey,
+  generationBlocked: z.boolean(),
+  subscription: adminSubscriptionDto.nullable(),
+  credits: z
+    .object({ planBalance: z.number(), topupBalance: z.number(), allowancePlan: planKey, frozen: z.boolean() })
+    .nullable(),
+  refund: adminRefundEligibilityDto.nullable(),
+  refundPolicy: z.object({ firstPurchaseDays: z.number(), firstPurchaseMaxUsedPct: z.number(), renewalDays: z.number() }),
+  refundApprovals: z.array(
+    z.object({
+      id: z.string(),
+      subscriptionId: z.string().nullable(),
+      amountCents: z.number().nullable(),
+      note: z.string().nullable(),
+      eligibleAtApproval: z.boolean().nullable(),
+      ruleAtApproval: z.string().nullable(),
+      adminId: z.string().nullable(),
+      adminEmail: z.string().nullable(),
+      createdAt: iso,
+    })
+  ),
+  plans: z.array(z.object({ key: planKey, credits: z.number(), members: z.number() })),
+});
+
+/** `GET /api/v1/admin/subscriptions`. */
+export const adminSubscriptionListDto = z.object({
+  items: z.array(adminSubscriptionDto.extend({ effectivePlan: planKey, disputedAt: iso.nullable() })),
+  nextCursor: z.string().nullable(),
+  total: z.number(),
+});
+
+export const adminCancelSubscriptionDto = z.object({
+  subscription: adminSubscriptionDto,
+  changed: z.boolean(),
+  planBefore: planKey,
+  planAfter: planKey,
+});
+
+export const adminChangePlanDto = z.object({
+  subscription: adminSubscriptionDto,
+  kind: z.enum(["upgrade", "downgrade"]),
+  planBefore: planKey,
+  planAfter: planKey,
+  creditsDelta: z.number().nullable(),
+  creditsError: z.string().nullable(),
+  balance: z.object({ planBalance: z.number(), topupBalance: z.number() }).nullable(),
+});
+
+export const adminClearDisputeDto = z.object({
+  subscription: adminSubscriptionDto,
+  planBefore: planKey,
+  planAfter: planKey,
+});
+
+export const adminRefundApprovalDto = z.object({
+  id: z.string(),
+  createdAt: iso,
+  refund: adminRefundEligibilityDto,
+});

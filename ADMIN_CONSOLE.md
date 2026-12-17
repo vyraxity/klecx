@@ -16,6 +16,7 @@ How to use this file:
 - **Found:** Step 8.3.
 - **Why:** `dispute.created` sets `Subscription.status = DISPUTED`, which freezes the account's credits (`reserve()` throws `billing_frozen`). DISPUTED is sticky: no later Creem event lifts it. When the dispute is won or settled, an admin must set the subscription back (to ACTIVE, or CANCELED/EXPIRED if it ended).
 - **Today:** a database edit of `subscriptions.status`. Needed: a service function that sets the new status, writes an audit entry and, if the plan changes, calls `applyMemberLimitForPlanChange()`.
+- **Built in Backoffice Step 5.1:** `clearDispute()` in `server/services/billing.ts`, `POST /api/v1/admin/subscriptions/:id/clear-dispute { status }` (`billing.manage`, audited `ADMIN_CLEAR_DISPUTE`); `GET /api/v1/admin/subscriptions?status=DISPUTED` lists them.
 
 ### 2. Dispute evidence
 - **Found:** Step 8.3.
@@ -38,11 +39,13 @@ How to use this file:
 - **Why:** find a person's subscription from their email or from a Creem customer / subscription id, see its status, period and effective plan, and cancel it (at period end or immediately).
 - **Today:** `subscriptions` table; `cancelSubscription()` in `server/services/billing.ts` (period end only, for the person themselves); immediate cancellation only in the Creem dashboard.
 - **Built in Backoffice Step 4.1 (lookup):** `GET /api/v1/admin/users/search?q=` (`users.read`; exact id, email, username, Creem customer or subscription id; email prefix with `users.pii`) and `GET /api/v1/admin/users/:id` (subscription summary with both Creem ids, status, period, effective plan). Actions follow in Step 5.1.
+- **Built in Backoffice Step 5.1 (actions):** `GET /api/v1/admin/users/:id/subscription` (`billing.read`) and `POST /api/v1/admin/subscriptions/:id/cancel { when: "period_end" | "now" }` (`billing.manage`; immediate cancellation is `cancelSubscriptionNow()`).
 
 ### 6. Refund decisions
 - **Found:** Step 8.4.
 - **Why:** support must check the refund policy before refunding.
 - **Today:** `getRefundEligibility(subscriptionId)` in `server/billing/refunds.ts`; billing support emails already include it. The refund itself is issued in the Creem dashboard, and the `refund.created` webhook does the rest. Needed: the eligibility on the subscription page, and a note of who approved the refund.
+- **Built in Backoffice Step 5.1:** the eligibility and the policy's numbers in `GET /api/v1/admin/users/:id/subscription`; `POST /api/v1/admin/refund-approvals { subscriptionId, amountCents, note }` records the approval (`audit_logs` `ADMIN_REFUND_APPROVED`).
 
 ### 7. Credit grants overview
 - **Found:** Step 8.4.
@@ -87,6 +90,7 @@ How to use this file:
 - **Found:** Step 8.5.
 - **Why:** downgrades aren't self-service (`OPEN_DECISIONS.md` §9); support may move someone to a smaller plan or another billing period, or fix a plan after a mistake.
 - **Today:** only in Creem's dashboard ("Modify Subscription"). The `subscription.update` webhook then syncs `Subscription.plan`, but nothing adjusts the credits or `CreditAccount.allowancePlan`. Needed: an admin action that calls the provider's plan change (`changeSubscriptionPlan()`) with the chosen proration and sets the credits deliberately (`adjust()`), with an audit entry.
+- **Built in Backoffice Step 5.1:** `changeSubscriptionPlanBySupport()` and `POST /api/v1/admin/subscriptions/:id/change-plan { plan, interval, proration, creditsAction }` (`billing.manage`, audited `ADMIN_CHANGE_PLAN`).
 
 ### 13. Checkout and activation troubleshooting
 - **Found:** Step 8.5.
