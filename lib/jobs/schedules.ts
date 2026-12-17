@@ -45,3 +45,24 @@ export function isJobName(name: string): name is JobName {
 export function jobIntervalMinutes(name: JobName): number {
   return JOB_GROUPS[JOB_SCHEDULES[name]];
 }
+
+/**
+ * Backoffice Step 6.4: jobs that erase people's data for good (deleted
+ * workspaces/projects past 30 days, deleted accounts past 30 days). Running
+ * one by hand from the admin API needs the job's name typed back (`confirm`),
+ * and the backoffice asks for step-up first.
+ */
+export const ERASING_JOBS: readonly JobName[] = ["purge-deleted", "delete-accounts"];
+
+export function isErasingJob(name: JobName): boolean {
+  return ERASING_JOBS.includes(name);
+}
+
+/**
+ * How long a job that has succeeded before may go without a success before it
+ * counts as overdue: `intervals` schedule intervals + 30 minutes (scheduler
+ * delays). Shared by the `job_overdue` alert and the admin jobs list.
+ */
+export function jobOverdueMs(name: JobName, intervals: number): number {
+  return (jobIntervalMinutes(name) * intervals + 30) * 60_000;
+}

@@ -37,6 +37,8 @@ export type JobResult = Record<string, number | boolean>;
 export interface JobRunOutcome {
   job: string;
   status: "SUCCEEDED" | "FAILED" | "SKIPPED";
+  /** The `job_runs` row (none for a skipped run: nothing ran). */
+  runId?: string;
   result?: JobResult;
   errorCode?: string;
   ms: number;
@@ -95,7 +97,7 @@ export async function runWithLock(
     const ms = Date.now() - started;
     if (partial) log.warn({ job, ms, result }, "job finished with failures");
     else log.info({ job, ms, result }, "job finished");
-    return { job, status, result, ms, ...(errorCode ? { errorCode } : {}) };
+    return { job, status, runId: run.id, result, ms, ...(errorCode ? { errorCode } : {}) };
   } catch (err) {
     const errorCode = errorCodeOf(err);
     await db.jobRun
@@ -103,7 +105,7 @@ export async function runWithLock(
       .catch(() => undefined);
     log.error({ job, err: errInfo(err) }, "job failed");
     captureServerError(err, { route: `cron:${job}` });
-    return { job, status: "FAILED", errorCode, ms: Date.now() - started };
+    return { job, status: "FAILED", runId: run.id, errorCode, ms: Date.now() - started };
   } finally {
     await releaseJobLock(job, holder).catch(() => undefined);
   }

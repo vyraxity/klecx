@@ -28,6 +28,10 @@ Not built from the guide: `reconcile-usage` (there is no `UsageDaily` table to r
 
 **Safety.** Every job is idempotent (running it twice gives the same result) and handles a batch per run (`more: true` in its result when it stopped early; the next run carries on). Each holds a lease in `job_locks`, so an overlapping run does nothing (`SKIPPED`); the lease frees itself after 6 minutes if the function was killed. Every run is recorded in `job_runs` with counts only; failures go to the logs and Sentry, and the alerts email you about failed, unfinished and overdue jobs.
 
+## From the backoffice (Backoffice Step 6.4)
+
+Operations → **Jobs** in the backoffice lists every job with its last run (counts, duration, error code), last success, whether it is running, and a state (`running`, `stuck`, `failed`, `overdue`, `never_run`, `ok`, with the alerts' thresholds), shows each job's history and has **Run now** (`jobs.run`). Run now calls `POST /api/v1/admin/jobs/:job/run` (`server/services/admin-jobs.ts`), which runs `runJob()` under the job's lease, like the scheduler; no `CRON_SECRET` is involved. `purge-deleted` and `delete-accounts` need step-up and the job's name typed back. Routes in `docs/admin-api.md`.
+
 ## Setting up the scheduler (owner, once per environment)
 
 The scheduler is the GitHub Actions workflow `.github/workflows/cron.yml` (Vercel Hobby only runs cron jobs once a day). It calls the 5-minute group, the hourly group and the daily group (03:23 UTC) on each environment you configure. Scheduled workflows only run from the **default branch** (`dev`), so nothing runs until this PR is merged.

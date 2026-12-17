@@ -9,7 +9,7 @@ import { DEFAULT_ALERT_THRESHOLDS, getMonitoringThresholds } from "@/server/moni
 import { readCreemEventData } from "@/server/billing/creem";
 import { PLANS, type PlanKey } from "@/server/billing/plans";
 import type { Prisma } from "@/server/db/generated/client";
-import { JOB_NAMES, jobIntervalMinutes } from "@/lib/jobs/schedules";
+import { JOB_NAMES, jobOverdueMs } from "@/lib/jobs/schedules";
 
 /**
  * Step 10.2 / Backoffice Step 3.5 — alerts. `runAlertChecks()` looks at the
@@ -225,7 +225,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
       orderBy: { startedAt: "desc" },
       select: { startedAt: true },
     });
-    const overdueMs = (jobIntervalMinutes(job) * thresholds.jobOverdueIntervals + 30) * 60_000;
+    const overdueMs = jobOverdueMs(job, thresholds.jobOverdueIntervals);
     if (lastOk && now.getTime() - lastOk.startedAt.getTime() > overdueMs) {
       const hours = Math.floor((now.getTime() - lastOk.startedAt.getTime()) / (60 * 60_000));
       alerts.push({ key: `job_overdue:${job}`, kind: "jobOverdue", severity: "critical", values: { job, hours } });

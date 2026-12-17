@@ -78,6 +78,10 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/users/:id/checkouts", permission: "billing.read" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
+  // Backoffice Step 6.4: background jobs.
+  { method: "GET", path: "/api/v1/admin/jobs", permission: "jobs.read" },
+  { method: "GET", path: "/api/v1/admin/jobs/:job/runs", permission: "jobs.read" },
+  { method: "POST", path: "/api/v1/admin/jobs/:job/run", permission: "jobs.run" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },
   { method: "GET", path: "/api/v1/admin/alerts", permission: "alerts.read" },
   { method: "POST", path: "/api/v1/admin/alerts/run", permission: "alerts.manage" },
