@@ -1493,3 +1493,19 @@ model EmailSendDaily {
   @@map("email_send_daily")
 }
 
+/// Backoffice Step 4.7: throwaway or abusive email domains blocked at sign-up
+/// (in addition to the built-in list in `server/auth/disposable-email.ts`).
+/// Read by the sign-up check (cached 60 s; falls back to the built-in list on error).
+model BlockedEmailDomain {
+  id             String   @id @default(uuid(7))
+  domain         String   @unique
+  reason         String
+  /// The backoffice admin who added it (not a Klecx user; no foreign key).
+  addedByAdminId String?  @map("added_by_admin_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt(sort: Desc)])
+  @@map("blocked_email_domains")
+}
+
+

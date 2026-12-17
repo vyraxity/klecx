@@ -9,7 +9,7 @@ import { auth } from "@/server/auth/auth";
 import { Errors } from "@/server/http/errors";
 import { limit } from "@/server/http/rate-limit";
 import { sendEmail } from "@/server/email/send";
-import { isDisposableEmail } from "@/server/auth/disposable-email";
+import { isBlockedEmail } from "@/server/auth/disposable-email";
 import { verifySensitiveActionAuth } from "@/server/services/session";
 import type { Actor } from "@/server/auth/session";
 import {
@@ -296,7 +296,7 @@ export async function requestEmailChange(
   if (normalized === actor.email.toLowerCase()) {
     throw Errors.unprocessable("This is already your email address", "same_email");
   }
-  if (isDisposableEmail(normalized)) {
+  if (await isBlockedEmail(normalized)) {
     throw Errors.unprocessable("Disposable email addresses can't be used", "DISPOSABLE_EMAIL");
   }
   await limit("auth:verify", actor.userId);

@@ -149,3 +149,19 @@ export const adminSupportTicketsQuerySchema = z.object({
 
 /** Backoffice Step 4.5: `PATCH /api/v1/admin/support-tickets/:id`. */
 export const adminSetTicketStatusSchema = z.object({ status: adminTicketStatusSchema }).strict();
+
+/** Backoffice Step 4.7: `POST /api/v1/admin/blocked-domains`. */
+export const adminAddBlockedDomainSchema = z
+  .object({
+    domain: z.string().trim().min(1).max(255),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+/** Backoffice Step 4.7: `DELETE /api/v1/admin/blocked-domains`. */
+export const adminRemoveBlockedDomainSchema = z
+  .object({
+    domain: z.string().trim().min(1).max(255),
+  })
+  .strict();
+

@@ -9,7 +9,7 @@ import { env } from "@/server/env";
 import { sendEmail } from "@/server/email/send";
 import { authSecondaryStorage } from "@/server/http/rate-limit";
 import { createAccountWithFreeGrant } from "@/server/services/credits";
-import { isDisposableEmail } from "@/server/auth/disposable-email";
+import { isBlockedEmail } from "@/server/auth/disposable-email";
 import { isFeatureOn } from "@/server/flags";
 import { TWO_FACTOR_TRUST_DAYS } from "@/lib/auth/two-factor";
 import { PASSWORD_SETTING_PATHS, shouldRefusePassword } from "@/server/auth/pwned-passwords";
@@ -63,8 +63,8 @@ export const auth = betterAuth({
               code: "SIGNUPS_PAUSED",
             });
           }
-          // Step 8.4: Free credits renew monthly, so throwaway inboxes can't sign up.
-          if (isDisposableEmail(user.email)) {
+          // Step 8.4 / Backoffice Step 4.7: Free credits renew monthly, so throwaway and admin-blocked domains can't sign up.
+          if (await isBlockedEmail(user.email)) {
             throw new APIError("BAD_REQUEST", {
               message: "Disposable email addresses can't be used",
               code: "DISPOSABLE_EMAIL",

@@ -65,6 +65,7 @@ How to use this file:
 - **Found:** Step 8.4.
 - **Why:** add a newly seen throwaway-inbox domain without a code change and deploy.
 - **Today:** a hard-coded list in `server/auth/disposable-email.ts`. Needed: a table (or setting) the list is read from, plus the console screen.
+- **Built in Backoffice Step 4.7:** `blocked_email_domains` table (`domain`, `reason`, `added_by_admin_id`, `created_at`), checked alongside the built-in list in `server/auth/disposable-email.ts` (`isBlockedEmail()`, cached 60 s per instance; falls back to the built-in list on a table outage so sign-ups are never blocked by a DB hiccup; used at sign-up, self-service email change and admin email change), and `GET|POST|DELETE /api/v1/admin/blocked-domains` (`signups.manage`, `server/services/admin-blocked-domains.ts`, audited `ADMIN_ADD_BLOCKED_DOMAIN` / `ADMIN_REMOVE_BLOCKED_DOMAIN`). Backoffice: People → Blocked domains (list, add with reason, remove, test an address).
 
 ### 24. Rename an account whose username became reserved
 - **Found:** pre-10.6 fix PR 4 (2026-11-28).
