@@ -121,14 +121,19 @@ export async function handleBillingWebhook(
   }
 }
 
-/** Side effects after the commit. Each one is independent; a failure is logged and never fails the webhook. */
-async function runEffects(
+/**
+ * Side effects after the commit. Each one is independent; a failure is logged and never fails the webhook.
+ * An admin's re-run (Backoffice Step 5.3) skips the billing-inbox alerts: the admin sees the result.
+ */
+export async function runEffects(
   outcome: EventOutcome,
   event: NormalizedEvent,
   provider: BillingProvider,
-  fields: Record<string, unknown>
+  fields: Record<string, unknown>,
+  options: { skipAlerts?: boolean } = {}
 ): Promise<void> {
   for (const effect of outcome.effects) {
+    if (options.skipAlerts && effect.kind === "alert") continue;
     try {
       await runEffect(effect, event, provider);
     } catch (e) {

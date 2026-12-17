@@ -121,6 +121,12 @@ export interface BillingProvider {
   getSubscription(subscriptionId: string): Promise<BillingEventData["subscription"]>;
   /** Throws `WebhookSignatureError` when the signature is missing or wrong. */
   verifyWebhook(rawBody: string, signature: string | null): NormalizedEvent;
+  /**
+   * Backoffice Step 5.3 (re-run): reads a payload already verified and stored
+   * in `billing_events` the same way `verifyWebhook` reads a new one, without a
+   * signature. Null when the payload has no event id or type.
+   */
+  parseStoredEvent(payload: unknown): NormalizedEvent | null;
   /** Product id → the plan and interval it sells; null for a product we don't know. */
   planForProduct(productId: string): { plan: PaidPlanKey; interval: BillingInterval } | null;
 }

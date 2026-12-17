@@ -43,6 +43,7 @@ const creem = createCreemProvider({ apiKey: "creem_test_x", apiBase: "https://te
 const provider: BillingProvider = {
   ...creem,
   verifyWebhook: creem.verifyWebhook,
+  parseStoredEvent: creem.parseStoredEvent,
   planForProduct(productId) {
     if (failNextHandler) {
       failNextHandler = false;
