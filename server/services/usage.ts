@@ -3,7 +3,7 @@ import { db } from "@/server/db/client";
 import { Errors } from "@/server/http/errors";
 import { getEntitlements } from "@/server/billing/entitlements";
 import { PLANS, getDailyCapForPlan, type PlanKey } from "@/server/billing/plans";
-import { ensureCurrentGrantForUser } from "@/server/billing/grants";
+import { ensureCurrentGrantForUser, previewGrantForUser } from "@/server/billing/grants";
 import { getDailyUsage } from "@/server/services/credits";
 import { resolveWorkspaceRole } from "@/server/authz/access";
 import { GROUNDING_SURCHARGE_CREDITS } from "@/lib/ai/model-catalog";
@@ -204,10 +204,14 @@ export function breakdown(rows: SpendRow[]) {
 
 export async function getUsageSummary(
   userId: string,
-  period: "current" | "prev" = "current"
+  period: "current" | "prev" = "current",
+  options: { readOnly?: boolean } = {}
 ): Promise<UsageSummary> {
   // Bring the allowance up to date first (Step 8.4), like the home page does.
-  const grant = await ensureCurrentGrantForUser(userId).catch(() => null);
+  // Admin reads (Backoffice Step 5.2) change nothing: they only preview it.
+  const grant = options.readOnly
+    ? await previewGrantForUser(userId).catch(() => null)
+    : await ensureCurrentGrantForUser(userId).catch(() => null);
   const account = await requireAccount(userId);
   const [periods, entitlements, usedToday] = await Promise.all([
     getUsagePeriods(account),
@@ -365,7 +369,13 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
  */
 export async function listCreditHistory(
   userId: string,
-  options: { cursor?: string; type?: CreditHistoryType; limit?: number } = {}
+  options: {
+    cursor?: string;
+    type?: CreditHistoryType;
+    limit?: number;
+    /** False for admins (Backoffice Step 5.2): no workspace titles or names are looked up. */
+    withNames?: boolean;
+  } = {}
 ): Promise<{ entries: CreditHistoryEntry[]; nextCursor: string | null }> {
   const account = await requireAccount(userId);
   const limit = Math.min(Math.max(options.limit ?? HISTORY_PAGE_SIZE, 1), HISTORY_CSV_MAX_ROWS);
@@ -420,7 +430,10 @@ export async function listCreditHistory(
   const reserveBy = new Map(reserves.map((r) => [r.generationId!, r.planDelta + r.topupDelta]));
   const genBy = new Map(generations.map((g) => [g.id, g]));
 
-  const workspaceIds = [...new Set(generations.map((g) => g.workspaceId).filter((w): w is string => Boolean(w)))];
+  const withNames = options.withNames ?? true;
+  const workspaceIds = withNames
+    ? [...new Set(generations.map((g) => g.workspaceId).filter((w): w is string => Boolean(w)))]
+    : [];
   const visible = new Map<string, string>();
   await Promise.all(
     workspaceIds.map(async (wsId) => {
@@ -431,7 +444,7 @@ export async function listCreditHistory(
     })
   );
 
-  const actorIds = [...new Set(generations.map((g) => g.actorId).filter((a) => a !== userId))];
+  const actorIds = withNames ? [...new Set(generations.map((g) => g.actorId).filter((a) => a !== userId))] : [];
   const actors = actorIds.length
     ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, deletedAt: true } })
     : [];

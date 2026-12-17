@@ -26,6 +26,7 @@ The JWT (EdDSA / Ed25519, header `kid`) holds:
 | `rid` | the backoffice request id: logged by both apps and stored in the audit row |
 | `reason` | optional, the admin's reason, stored in the audit row |
 | `ipSubject`, `approvalId` | optional (Backoffice Step 4.1): an approved, unexpired IP reveal of the Klecx user `ipSubject`, approved in the backoffice as `approvalId`. Added by the backoffice only while that approval is valid (1 hour); only `GET /api/v1/admin/users/:id/sign-in-ips` reads them, and only for `:id` = `ipSubject` |
+| `credits` | optional (Backoffice Step 5.2): `{ limit, dailyLimit, approvedDelta? }`, the admin's credit-adjustment limits from their backoffice roles (credits per adjustment and per UTC day; `null` = none without approval) and, with `approvalId`, the exact `delta` a second staff member approved. Only `POST /api/v1/admin/users/:id/credits/adjust` reads it |
 
 `server/http/admin-token.ts` verifies all of it; `server/testing/admin-token.ts` signs test tokens the same way the backoffice does.
 
@@ -92,6 +93,12 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `GET /api/v1/admin/costs/unit-economics?from&to` | `costs.read` | `getAdminCostUnitEconomics()` (per plan and interval: paying accounts, revenue/account, mean/median/p95 cost, margin/account, accounts over payment count) |
 | `GET /api/v1/admin/costs/top-accounts?from&to&limit` | `costs.accounts` | `getAdminTopAccounts()` (by provider cost; `email` populated only when token also holds `users.pii`) |
 | `GET /api/v1/admin/users/:id/costs?from&to` | `costs.accounts` | `getAdminUserCosts()` (daily, by kind and model, paid by user vs spent in other people's workspaces; no workspace ids) |
+| `GET /api/v1/admin/users/:id/credits` | `credits.read` | `getAdminUserCredits()` (Backoffice Step 5.2: balance plan/top-up/total, frozen, effective plan, current allowance (plan, credits, key, since), the next grant **previewed** with `decideGrant()` and explained in plain English (nothing is granted), the last 20 grants/expiries/refunds/adjustments with their reason codes) |
+| `GET /api/v1/admin/users/:id/credit-history?cursor&type&limit` | `credits.read` | `listCreditHistory()` for that person (Backoffice Step 5.2): the person's own lines without workspace ids, titles or names; `limit` ≤ 5,000 so the backoffice builds its CSV from one call (instead of the guide's `format=csv`) |
+| `GET /api/v1/admin/users/:id/usage/summary?period` | `credits.read` | `getUsageSummary(…, { readOnly: true })` (Backoffice Step 5.2: no lazy grant; `byKind` as a list of `{ kind, credits }`) |
+| `GET /api/v1/admin/users/:id/usage/timeseries?from&to` | `credits.read` | `getUsageTimeseries()` (UTC days, default the last 30, ≤ 366) |
+| `GET /api/v1/admin/users/:id/usage/by-member?period` | `credits.read` | `getUsageByMember()` (user ids always; name and username only with `users.pii`) |
+| `POST /api/v1/admin/users/:id/credits/adjust` `{ delta, reason, category }` | `credits.adjust` | `adminAdjustCredits()` (Backoffice Step 5.2; see "Credit adjustments" below) |
 | `GET /api/v1/admin/usage/snapshot?from&to` | `costs.read` | `getAdminUsageSnapshot()` (daily storage bytes per kind, read-aloud cache totals, emails sent, active & paying accounts; `captured: false` with storage and paying counts `null` for a day first rolled up after it ended, since those are only read live) |
 
 ## Cost rollups and Creem revenue payload (Backoffice Step 3.2)
@@ -102,6 +109,13 @@ All `/api/v1/admin/costs/*`, `/api/v1/admin/users/:id/costs`, and `/api/v1/admin
 
 - **Payment fee field:** **None.** Creem's `subscription.paid` (`last_transaction`), `refund.created`, `dispute.created`, and `GET /v1/transactions` (`TransactionEntity`) do not include a processing-fee field. `revenue_daily.fee_micro_usd` (and `providerFeeMicroUsd` in `/costs/summary`) is therefore `null` unless Creem later adds `fee_amount`/`fee`; the backoffice computes payment fees from its configured Creem rate (`3.9 % + $0.40` per payment, Step 3.4).
 - **Does `amount_paid` include tax?** **Yes.** On `subscription.paid`, `last_transaction.amount` is the pre-tax price before discount, `last_transaction.tax_amount` is the VAT/sales tax collected by Creem as Merchant of Record, and `last_transaction.amount_paid` is the total charged to the buyer (for example `amount: 1000`, `tax_amount: 210`, `amount_paid: 1210`). `revenue_daily.gross_revenue_micro_usd` strips tax (`max(0, amount_paid - tax_amount)`), and `refunds_micro_usd` / `disputes_micro_usd` strip tax proportionally when `transaction.tax_amount` is present; tax collected is stored separately in `tax_micro_usd` / `refund_tax_micro_usd`. Duplicate manual webhook resends are deduplicated by Creem transaction / refund / dispute id.
+
+## Credit adjustments (Backoffice Step 5.2)
+
+`POST /api/v1/admin/users/:id/credits/adjust { delta, reason, category }` runs `adjust()` (`server/services/credits.ts`): a positive `delta` goes to the **top-up** balance (never expires, valued $0 in the cost reports, guide A5), a negative one takes plan credits first, then top-up, and is refused with 409 `insufficient_balance` (`details.balance`) rather than going below 0. `category` is `lost_payment` | `outage_compensation` | `support_gesture` | `correction` | `other`; the ledger row's reason is `admin_adjust:<category>` (the person's history shows "Adjustment"), the admin's own reason stays in `audit_logs`. The `ADMIN_ADJUST_CREDITS` audit row (delta, category, reason, ledger id, approval id, the limits) is written **in the same transaction** as the ledger row. Deleted accounts: 409 `account_deleted`.
+
+- **Idempotency:** the `Idempotency-Key` header is required (400 `idempotency_key_required`); the ledger key is `admin:adjust:<adminId>:<key>`, or `admin:approval:<approvalId>` for an approved one, so an approval can only ever change the balance once. A replay answers the first result with `replayed: true`.
+- **Four eyes (guide A3), checked again here:** without an approval in the token, an adjustment larger than the token's `credits.limit`, larger than 5,000 (`CREDIT_ADJUST_HARD_LIMIT`), or that would take this admin's unapproved adjustments today (UTC, both directions, read from `audit_logs`) above `credits.dailyLimit`, is refused with 403 `approval_required` (`details`: `limit`, `dailyLimit`, `usedToday`, `hardLimit`, `reason` = `over_limit` | `over_daily_limit`). A token without the `credits` claim may adjust nothing. With `approvalId` + `credits.approvedDelta`, only that exact `delta` runs (else 403 `approval_mismatch`). The dev-cookie path may adjust up to 5,000 per call.
 
 ## Privacy
 

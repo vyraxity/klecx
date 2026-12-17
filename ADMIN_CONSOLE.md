@@ -26,6 +26,7 @@ How to use this file:
 - **Found:** Steps 8.3 / 8.4.
 - **Why:** a lost `subscription.paid` message (`OPEN_DECISIONS.md` §7), an outage the refund policy compensates, a support gesture.
 - **Today:** `adjust()` in `server/services/credits.ts` (writes an `ADJUST` ledger entry with `actorId` and a reason). No route or UI calls it.
+- **Built in Backoffice Step 5.2:** `POST /api/v1/admin/users/:id/credits/adjust { delta, reason, category }` (`credits.adjust`, `server/services/admin-credits.ts`): `adjust()` with the four-eyes rule (above the admin's role limit, daily limit or 5,000 credits only with an approval signed into the token), idempotent, audited `ADMIN_ADJUST_CREDITS` with the ledger row; the backoffice's Credits tab and Billing → Adjustments page (`docs/admin-api.md`, "Credit adjustments").
 
 ### 4. Billing events inbox
 - **Found:** Step 8.3.
@@ -48,6 +49,7 @@ How to use this file:
 - **Why:** answer "why do I have N credits?" without reading the ledger by hand: the current allowance (`CreditAccount.allowancePlan` / `allowanceKey`), when it resets, and the last grants, expiries and refunds.
 - **Today:** `credit_accounts`, `credit_ledger`; `decideGrant()` in `server/billing/grants.ts` explains what the next grant will be.
 - **Built in Backoffice Step 4.1 (summary):** `GET /api/v1/admin/users/:id` shows the balances (plan + top-up), `allowancePlan` and `allowanceKey`. Grants and history follow in Step 5.2.
+- **Built in Backoffice Step 5.2:** `GET /api/v1/admin/users/:id/credits` (`credits.read`): balances, frozen state, the current allowance and when it started, the next grant previewed with `decideGrant()` (`previewGrantForUser()`, nothing granted) and explained, the last 20 grants, expiries, refunds and adjustments.
 
 ## Users and collaboration
 
@@ -110,6 +112,7 @@ How to use this file:
 - **Why:** "where did my credits go?", disputes and refund checks (the refund policy depends on how much of a payment was used) need the same view the person has, from the admin side.
 - **Today:** `getUsageSummary()`, `getUsageTimeseries()`, `getUsageByMember()` and `listCreditHistory()` in `server/services/usage.ts` take a user id; the `/api/v1/me/*` routes only serve the signed-in person. Needed: admin routes (or console reads) that call these for a looked-up user, read-only.
 - **Built in Backoffice Step 3.2 (costs part):** `GET /api/v1/admin/users/:id/costs` (`costs.accounts`) returns one person's daily AI costs, credits and realized value split by kind and model, separated into calls paid by them vs calls in other people's workspaces (no workspace ids; reads daily rollup tables). Credit history and usage routes follow in Step 5.2.
+- **Built in Backoffice Step 5.2:** `GET /api/v1/admin/users/:id/credit-history?cursor&type&limit` (no workspace titles or names) and `GET /api/v1/admin/users/:id/usage/summary|timeseries|by-member` (read-only; member names only with `users.pii`), all `credits.read`.
 - **Built in Backoffice Step 4.1 (summary):** the account page's counts (support tickets, exports, workspaces, projects, memberships, collaborators and limit) and credit balances. Full views in Phase 5.
 
 ### 17. Read-aloud audio cache

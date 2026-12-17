@@ -63,5 +63,12 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/costs/unit-economics", permission: "costs.read" },
   { method: "GET", path: "/api/v1/admin/costs/top-accounts", permission: "costs.accounts" },
   { method: "GET", path: "/api/v1/admin/users/:id/costs", permission: "costs.accounts" },
+  // Backoffice Step 5.2: credits, history, usage and adjustments.
+  { method: "GET", path: "/api/v1/admin/users/:id/credits", permission: "credits.read" },
+  { method: "POST", path: "/api/v1/admin/users/:id/credits/adjust", permission: "credits.adjust" },
+  { method: "GET", path: "/api/v1/admin/users/:id/credit-history", permission: "credits.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/usage/summary", permission: "credits.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/usage/timeseries", permission: "credits.read" },
+  { method: "GET", path: "/api/v1/admin/users/:id/usage/by-member", permission: "credits.read" },
   { method: "GET", path: "/api/v1/admin/usage/snapshot", permission: "costs.read" },
 ];
