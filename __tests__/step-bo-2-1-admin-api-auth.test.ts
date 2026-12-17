@@ -61,6 +61,13 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/credits/adjust")) return { path: p, body: JSON.stringify({ delta: 1, reason: "support gesture", category: "support_gesture" }) };
   // Backoffice Step 4.5.
   if (entry.method === "PATCH" && entry.path.endsWith("/support-tickets/:id")) return { path: p, body: JSON.stringify({ status: "IN_PROGRESS" }) };
+  // Backoffice Step 4.7.
+  if (entry.method === "POST" && entry.path.endsWith("/blocked-domains")) {
+    return { path: p, body: JSON.stringify({ domain: `bo21-blocked-${sfx}.invalid`, reason: "test block" }) };
+  }
+  if (entry.method === "DELETE" && entry.path.endsWith("/blocked-domains")) {
+    return { path: p, body: JSON.stringify({ domain: `bo21-blocked-${sfx}.invalid` }) };
+  }
   // Backoffice Step 4.6.
   if (entry.path.endsWith("/member-limit-grace/extend")) return { path: p, body: JSON.stringify({ days: 7, reason: "support extension" }) };
   if (entry.path.endsWith("/member-limit-grace/restore")) return { path: p, body: JSON.stringify({ reason: "support restore" }) };
@@ -137,7 +144,16 @@ afterAll(async () => {
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
   mutableEnv.NODE_ENV = savedNodeEnv;
   await db.featureFlag.deleteMany({ where: { key: "documentReview" } });
-  await db.auditLog.deleteMany({ where: { OR: [{ targetId: target }, { targetId: "documentReview", adminId: "adm_bo21" }] } });
+  await db.blockedEmailDomain.deleteMany({ where: { domain: `bo21-blocked-${sfx}.invalid` } });
+  await db.auditLog.deleteMany({
+    where: {
+      OR: [
+        { targetId: target },
+        { targetId: "documentReview", adminId: "adm_bo21" },
+        { targetId: `bo21-blocked-${sfx}.invalid` },
+      ],
+    },
+  });
   await db.session.deleteMany({ where: { userId: target } });
   await db.creditAccount.deleteMany({ where: { userId: target } });
   await db.user.deleteMany({ where: { id: target } });

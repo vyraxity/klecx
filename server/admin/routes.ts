@@ -50,6 +50,10 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/support-tickets", permission: "support.read" },
   { method: "GET", path: "/api/v1/admin/support-tickets/:id", permission: "support.read" },
   { method: "PATCH", path: "/api/v1/admin/support-tickets/:id", permission: "support.manage" },
+  // Backoffice Step 4.7: blocked sign-up email domains.
+  { method: "GET", path: "/api/v1/admin/blocked-domains", permission: "signups.manage" },
+  { method: "POST", path: "/api/v1/admin/blocked-domains", permission: "signups.manage" },
+  { method: "DELETE", path: "/api/v1/admin/blocked-domains", permission: "signups.manage" },
   // Backoffice Step 4.6: collaborator-limit grace periods.
   { method: "GET", path: "/api/v1/admin/member-limit-graces", permission: "users.read" },
   { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/extend", permission: "collaborators.manage" },

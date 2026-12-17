@@ -5,7 +5,7 @@ import { db } from "@/server/db/client";
 import { ApiError, Errors } from "@/server/http/errors";
 import { limit } from "@/server/http/rate-limit";
 import { sendEmail } from "@/server/email/send";
-import { isDisposableEmail } from "@/server/auth/disposable-email";
+import { isBlockedEmail } from "@/server/auth/disposable-email";
 import { adminAuditData, requireAdminPermission, type AdminActor, type AdminCaller } from "@/server/admin/actor";
 import { revokeAllSessions } from "@/server/services/account-moderation";
 import { maskEmailForAdmin } from "@/server/services/admin-users";
@@ -73,7 +73,7 @@ export async function adminChangeEmail(
   if (newEmail === user.email.toLowerCase()) {
     throw Errors.unprocessable("This is already the account's email address", "same_email");
   }
-  if (isDisposableEmail(newEmail)) {
+  if (await isBlockedEmail(newEmail)) {
     throw Errors.unprocessable("Disposable email addresses can't be used", "DISPOSABLE_EMAIL");
   }
   const taken = await db.user.findFirst({

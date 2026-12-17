@@ -734,6 +734,25 @@ export const adminSetTicketStatusDto = z.object({
   changed: z.boolean(),
 });
 
+// --- Backoffice Step 4.7: blocked sign-up email domains ---------------------
+
+export const adminBlockedDomainDto = z.object({
+  domain: z.string(),
+  reason: z.string(),
+  addedByAdminId: z.string().nullable(),
+  createdAt: iso,
+});
+
+export const adminBlockedDomainListDto = z.object({
+  items: z.array(adminBlockedDomainDto),
+  builtIn: z.array(z.string()),
+});
+
+export const adminRemoveBlockedDomainDto = z.object({
+  ok: z.literal(true),
+  domain: z.string(),
+});
+
 // --- Backoffice Step 4.6: collaborator-limit grace periods -----------------
 
 export const adminMemberLimitGraceStateDto = z.enum(["active", "enforced"]);
