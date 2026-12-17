@@ -240,6 +240,11 @@ const ROWS: Row[] = [
   { route: "admin/subscriptions/[id]/clear-dispute", method: "POST", params: () => ({ id: A.id }), body: () => ({ status: "ACTIVE" }), expect: [403] },
   { route: "admin/subscriptions", method: "GET", expect: [403] },
   { route: "admin/refund-approvals", method: "POST", body: () => ({ subscriptionId: "sub-of-a", amountCents: 499, note: "testing" }), expect: [403] },
+  // Backoffice Step 5.3: billing events inbox, re-run, checkouts.
+  { route: "admin/billing-events", method: "GET", expect: [403] },
+  { route: "admin/billing-events/[id]", method: "GET", params: () => ({ id: "evt-of-a" }), expect: [403] },
+  { route: "admin/billing-events/[id]/rerun", method: "POST", params: () => ({ id: "evt-of-a" }), body: () => ({}), expect: [403] },
+  { route: "admin/users/[id]/checkouts", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/metrics", method: "GET", expect: [403] },
   { route: "admin/alerts", method: "GET", expect: [403] },
   { route: "admin/features", method: "GET", expect: [403] },

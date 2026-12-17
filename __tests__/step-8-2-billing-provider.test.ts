@@ -279,6 +279,9 @@ describe("Step 8.2 — billing endpoints", () => {
     verifyWebhook() {
       throw new WebhookSignatureError();
     },
+    parseStoredEvent() {
+      return null;
+    },
     planForProduct() {
       return null;
     },

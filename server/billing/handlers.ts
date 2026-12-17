@@ -188,13 +188,19 @@ function resolvePlan(
 export async function applyBillingEvent(
   tx: Tx,
   event: NormalizedEvent,
-  provider: BillingProvider
+  provider: BillingProvider,
+  /**
+   * Backoffice Step 5.3: an admin's re-run of an event that matched nobody may
+   * name the person (after checking their checkouts). Only used when the
+   * event's own ids find nobody.
+   */
+  options: { userId?: string } = {}
 ): Promise<EventOutcome> {
   if (!(HANDLED_EVENT_TYPES as readonly string[]).includes(event.type)) {
     return ignored("unhandled_event_type");
   }
 
-  const resolvedUserId = await resolveUserId(tx, event);
+  const resolvedUserId = (await resolveUserId(tx, event)) ?? options.userId ?? null;
   if (!resolvedUserId) {
     return ignored("user_not_found", null, [{ kind: "alert", reason: "user_not_found", userId: null }]);
   }
