@@ -64,6 +64,10 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "POST", path: "/api/v1/admin/subscriptions/:id/cancel", permission: "billing.manage" },
   { method: "POST", path: "/api/v1/admin/subscriptions/:id/change-plan", permission: "billing.manage" },
   { method: "POST", path: "/api/v1/admin/subscriptions/:id/clear-dispute", permission: "billing.manage" },
+  // Backoffice Step 5.5: subscriptions out of step with the billing provider.
+  { method: "GET", path: "/api/v1/admin/billing-drifts", permission: "billing.read" },
+  { method: "POST", path: "/api/v1/admin/billing-drifts/:id/resync", permission: "billing.manage" },
+  { method: "POST", path: "/api/v1/admin/billing-drifts/:id/dismiss", permission: "billing.manage" },
   { method: "POST", path: "/api/v1/admin/refund-approvals", permission: "billing.manage" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },

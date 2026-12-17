@@ -895,3 +895,69 @@ export const adminRefundApprovalDto = z.object({
   createdAt: iso,
   refund: adminRefundEligibilityDto,
 });
+
+// ── Backoffice Step 5.5: subscriptions out of step with the billing provider ──
+
+const driftInterval = z.enum(["month", "year"]);
+const adminDriftCurrentDto = z.object({
+  status: z.string(),
+  plan: planKey,
+  interval: driftInterval,
+  cancelAtPeriodEnd: z.boolean(),
+  currentPeriodEnd: iso.nullable(),
+  lastEventAt: iso.nullable(),
+});
+
+const adminBillingDriftDto = z.object({
+  id: z.string(),
+  subscriptionId: z.string(),
+  userId: z.string(),
+  providerSubscriptionId: z.string(),
+  reasons: z.array(z.string()),
+  local: z.object({
+    status: z.string(),
+    plan: planKey,
+    interval: driftInterval,
+    cancelAtPeriodEnd: z.boolean(),
+    currentPeriodEnd: iso.nullable(),
+  }),
+  provider: z.object({
+    status: z.string().nullable(),
+    plan: planKey.nullable(),
+    interval: driftInterval.nullable(),
+    currentPeriodEnd: iso.nullable(),
+  }),
+  current: adminDriftCurrentDto.nullable(),
+  detectedAt: iso,
+  lastSeenAt: iso,
+  resolvedAt: iso.nullable(),
+  resolution: z.enum(["cleared", "resynced", "dismissed"]).nullable(),
+  resolvedByAdminId: z.string().nullable(),
+  resolveReason: z.string().nullable(),
+  actions: z.object({ resync: z.boolean(), dismiss: z.boolean() }),
+});
+
+/** `GET /api/v1/admin/billing-drifts`. */
+export const adminBillingDriftListDto = z.object({
+  items: z.array(adminBillingDriftDto),
+  nextCursor: z.string().nullable(),
+  counts: z.object({ open: z.number(), resolved: z.number() }),
+});
+
+/** `POST /api/v1/admin/billing-drifts/:id/resync`. */
+export const adminResyncBillingDriftDto = z.object({
+  driftId: z.string(),
+  resolved: z.boolean(),
+  remainingReasons: z.array(z.string()),
+  event: z.string(),
+  applied: z.boolean(),
+  before: adminDriftCurrentDto,
+  after: adminDriftCurrentDto.nullable(),
+});
+
+/** `POST /api/v1/admin/billing-drifts/:id/dismiss`. */
+export const adminDismissBillingDriftDto = z.object({
+  driftId: z.string(),
+  resolution: z.literal("dismissed"),
+});
+

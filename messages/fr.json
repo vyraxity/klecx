@@ -2577,7 +2577,11 @@
       "export_not_failed": "Seul un export qui a échoué peut être relancé.",
       "grace_already_enforced": "Cette période de grâce a déjà été appliquée ; restaurez plutôt les membres.",
       "grace_active": "La période de grâce est toujours en cours et le propriétaire dépasse encore sa limite ; prolongez-la plutôt.",
-      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez."
+      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez.",
+      "drift_resolved": "Cet écart a déjà été résolu.",
+      "subscription_replaced": "La personne a désormais un autre abonnement. Ignorez plutôt cet écart.",
+      "missing_at_provider": "Le prestataire de paiement n'a pas cet abonnement.",
+      "unknown_provider_status": "Le prestataire de paiement indique un statut qui ne peut pas être appliqué."
     }
   },
   "Gates": {

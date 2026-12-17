@@ -2577,7 +2577,11 @@
       "export_not_failed": "Only a failed export can be run again.",
       "grace_already_enforced": "This grace period has already been enforced; restore members instead.",
       "grace_active": "The grace period is still running and the owner is still over their limit; extend it instead.",
-      "grace_changed": "The grace period changed in the meantime. Reload and try again."
+      "grace_changed": "The grace period changed in the meantime. Reload and try again.",
+      "drift_resolved": "This difference was already resolved.",
+      "subscription_replaced": "The person has another subscription now. Dismiss this difference instead.",
+      "missing_at_provider": "The payment provider has no such subscription.",
+      "unknown_provider_status": "The payment provider reports a status that can't be applied."
     }
   },
   "Gates": {
