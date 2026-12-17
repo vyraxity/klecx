@@ -39,6 +39,8 @@ export type AdminTokenOptions = {
   /** Backoffice Step 4.1: an approved IP reveal of this user id. */
   ipSubject?: string;
   approvalId?: string;
+  /** Backoffice Step 5.2: the `credits` claim (limits and an approved delta). */
+  credits?: { limit: number | null; dailyLimit: number | null; approvedDelta?: number };
 };
 
 export async function signTestAdminToken(o: AdminTokenOptions): Promise<string> {
@@ -55,6 +57,7 @@ export async function signTestAdminToken(o: AdminTokenOptions): Promise<string> 
     rid: o.rid ?? `bo-req-${randomUUID().slice(0, 8)}`,
     ...(o.ipSubject ? { ipSubject: o.ipSubject } : {}),
     ...(o.approvalId ? { approvalId: o.approvalId } : {}),
+    ...(o.credits ? { credits: o.credits } : {}),
   })
     .setProtectedHeader({ alg: "EdDSA", kid: o.key.kid })
     .setIssuer(o.issuer ?? ADMIN_TOKEN_ISSUER)

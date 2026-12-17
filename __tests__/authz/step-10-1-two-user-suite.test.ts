@@ -219,6 +219,13 @@ const ROWS: Row[] = [
   { route: "admin/users/[id]/change-email", method: "POST", params: () => ({ id: A.id }), body: () => ({ newEmail: "x@example.com", identityCheck: "testing identity" }), expect: [403] },
   { route: "admin/users/[id]/send-password-link", method: "POST", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/users/[id]/sign-in-methods/[provider]", method: "DELETE", params: () => ({ id: A.id, provider: "google" }), body: () => ({ identityCheck: "testing identity" }), expect: [403] },
+  // Backoffice Step 5.2: credits (admin-only).
+  { route: "admin/users/[id]/credits", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/credits/adjust", method: "POST", params: () => ({ id: A.id }), body: () => ({ delta: 1, reason: "testing", category: "other" }), expect: [403] },
+  { route: "admin/users/[id]/credit-history", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/usage/summary", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/usage/timeseries", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/users/[id]/usage/by-member", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   // Backoffice Step 4.5: support tickets (a signed-in non-admin is refused before any lookup).
   { route: "admin/support-tickets/[id]", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/support-tickets/[id]", method: "PATCH", params: () => ({ id: A.id }), body: () => ({ status: "CLOSED" }), expect: [403] },

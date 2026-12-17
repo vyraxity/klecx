@@ -44,6 +44,18 @@ const claimsSchema = z.object({
   // `ipSubject` = that id.
   ipSubject: z.string().min(1).max(128).optional(),
   approvalId: z.string().min(1).max(128).optional(),
+  // Backoffice Step 5.2: what this admin may adjust without a second person
+  // (their roles' limits, credits; null = nothing without approval), and an
+  // approved four-eyes adjustment (`approvalId` + `approvedDelta`). Only
+  // `POST /users/:id/credits/adjust` reads it.
+  credits: z
+    .object({
+      limit: z.number().int().min(0).max(1_000_000_000).nullable(),
+      dailyLimit: z.number().int().min(0).max(1_000_000_000).nullable(),
+      approvedDelta: z.number().int().min(-1_000_000_000).max(1_000_000_000).optional(),
+    })
+    .strict()
+    .optional(),
 });
 
 export type AdminTokenFailure =
@@ -198,6 +210,17 @@ export async function verifyAdminToken(req: Request, rawBody: string): Promise<A
     ...(idempotencyKey ? { idempotencyKey } : {}),
     ...(claims.ipSubject && claims.approvalId
       ? { ipReveal: { subject: claims.ipSubject, approvalId: claims.approvalId } }
+      : {}),
+    ...(claims.credits
+      ? {
+          creditAdjust: {
+            limit: claims.credits.limit,
+            dailyLimit: claims.credits.dailyLimit,
+            ...(claims.approvalId && claims.credits.approvedDelta !== undefined
+              ? { approval: { id: claims.approvalId, delta: claims.credits.approvedDelta } }
+              : {}),
+          },
+        }
       : {}),
   };
 }
