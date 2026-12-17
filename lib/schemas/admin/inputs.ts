@@ -228,3 +228,8 @@ export const adminRefundApprovalSchema = z
     note: z.string().trim().min(3).max(1000),
   })
   .strict();
+
+/** Backoffice Step 5.4: `GET /api/v1/admin/subscriptions/:id/dispute-evidence?paymentId=`. */
+export const adminDisputeEvidenceQuerySchema = z.object({
+  paymentId: z.string().trim().min(1).max(128).optional(),
+});

@@ -71,6 +71,10 @@ const ALLOWED: Record<string, string[]> = {
   // support** (guide A4, `support.read`), including the browser they chose to
   // send with the support form's diagnostics.
   "GET /api/v1/admin/support-tickets/:id": ["diagnostics.userAgent"],
+  // Backoffice Step 5.4: dispute evidence pack includes sign-in IP addresses
+  // ONLY when the token carries an approved reveal for that person (`ipSubject`
+  // + `approvalId`) and `users.ip.request`; otherwise every `ipAddress` is null.
+  "GET /api/v1/admin/subscriptions/:id/dispute-evidence": ["signIns.[].ipAddress"],
 };
 
 /** Routes that answer no data. */
@@ -130,6 +134,7 @@ const sfx = Date.now().toString().slice(-7);
 const userId = `bo21p_user_${sfx}`;
 const accountId = `bo21p_acc_${sfx}`;
 const ticketId = `bo21p_ticket_${sfx}`;
+const subscriptionId = `bo21p_sub_${sfx}`;
 const billingEventId = `bo21p_evt_${sfx}`;
 const todayUtc = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
 
@@ -149,6 +154,17 @@ beforeAll(async () => {
   // Seed data the GET routes read: a user with content, a paused feature, an alert, and cost rollups.
   await db.user.create({ data: { id: userId, email: `${userId}@example.com`, name: "Privacy", emailVerified: true } });
   await db.creditAccount.create({ data: { id: accountId, userId, allowancePlan: "LITE" } });
+  await db.subscription.create({
+    data: {
+      id: subscriptionId,
+      userId,
+      plan: "LITE",
+      interval: "month",
+      status: "DISPUTED",
+      providerCustomerId: `cus_${sfx}`,
+      providerSubscriptionId: `sub_${sfx}`,
+    },
+  });
   await db.workspace.create({ data: { id: `${userId}_ws`, ownerId: userId, title: "Secret workspace title" } });
   // Step 4.1: a session (IP reveal) and an audit row whose metadata holds content.
   await db.session.create({
@@ -281,6 +297,7 @@ afterAll(async () => {
   await db.auditLog.deleteMany({ where: { targetId: userId } });
   await db.monitoringAlert.deleteMany({ where: { key: `privacy_${sfx}` } });
   await db.supportTicket.deleteMany({ where: { id: ticketId } });
+  await db.subscription.deleteMany({ where: { id: subscriptionId } });
   await db.workspace.deleteMany({ where: { ownerId: userId } });
   await db.creditAccount.deleteMany({ where: { id: accountId } });
   await db.user.deleteMany({ where: { id: userId } });
@@ -310,10 +327,14 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
   test.each(ADMIN_ROUTES.filter((r) => r.method === "GET").map((r) => [`${r.method} ${r.path}`, r] as const))(
     "%s answers without forbidden keys",
     async (label, r) => {
-      let urlPath = r.path.replace(
-        ":id",
-        r.path.includes("/support-tickets/") ? ticketId : r.path.includes("/billing-events/") ? billingEventId : userId
-      ).replace(":key", "ai");
+      const id = r.path.includes("/support-tickets/")
+        ? ticketId
+        : r.path.includes("/billing-events/")
+          ? billingEventId
+          : r.path.includes("/subscriptions/")
+            ? subscriptionId
+            : userId;
+      let urlPath = r.path.replace(":id", id).replace(":key", "ai");
       if (r.path.endsWith("/users/search")) urlPath += `?q=${userId}`;
       if (r.path.endsWith("/users/purged")) urlPath += "?since=2000-01-01T00:00:00.000Z";
       const token = await signTestAdminToken({
