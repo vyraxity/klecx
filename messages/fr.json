@@ -1050,7 +1050,7 @@
         "searchCapNear": "Recherches web aujourd'hui : {requests} sur la limite quotidienne du fournisseur de {cap} ({pct} %). Une fois la limite atteinte, les recherches s'arrêtent pour tout le monde jusqu'à minuit UTC.",
         "searchCapReached": "Les recherches web d'aujourd'hui ont atteint la limite quotidienne du fournisseur ({requests} sur {cap}) : les recherches sont désactivées pour tout le monde jusqu'à minuit UTC ; les réponses continuent sans elles.",
         "jobFailed": "La tâche de fond {job} a échoué lors de sa dernière exécution ({error}). Les détails sont dans les journaux.",
-        "jobStuck": "La tâche de fond {job} a démarré il y a plus de 15 minutes et ne s'est jamais terminée.",
+        "jobStuck": "La tâche de fond {job} a démarré il y a plus de {minutes} minutes et ne s'est jamais terminée.",
         "jobOverdue": "La tâche de fond {job} ne s'est pas exécutée correctement depuis {hours} heures : vérifiez le planificateur (le workflow cron) et CRON_SECRET.",
         "billingDrift": "Contrôle de facturation : {count, plural, one {# abonnement diffère} other {# abonnements diffèrent}} du prestataire de paiement. Les identifiants d'abonnement sont dans les journaux (reconcile-billing).",
         "costDailySpike": "Le coût du fournisseur d'IA aujourd'hui ({todayUsd} USD) atteint {ratio}× la moyenne quotidienne sur 14 jours ({avgUsd} USD ; seuil {multiplier}×).",
@@ -2581,7 +2581,15 @@
       "export_not_failed": "Seul un export qui a échoué peut être relancé.",
       "grace_already_enforced": "Cette période de grâce a déjà été appliquée ; restaurez plutôt les membres.",
       "grace_active": "La période de grâce est toujours en cours et le propriétaire dépasse encore sa limite ; prolongez-la plutôt.",
-      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez."
+      "event_already_processed": "Cet événement de facturation a déjà été appliqué.",
+      "event_already_matched": "Seul un événement de facturation qui ne correspond à personne peut être appliqué à une personne.",
+      "provider_mismatch": "Cet événement de facturation vient d'un autre prestataire de paiement.",
+      "payload_unreadable": "L'événement de facturation enregistré est illisible.",
+      "grace_changed": "La période de grâce a changé entre-temps. Rechargez et réessayez.",
+      "drift_resolved": "Cet écart a déjà été résolu.",
+      "subscription_replaced": "La personne a désormais un autre abonnement. Ignorez plutôt cet écart.",
+      "missing_at_provider": "Le prestataire de paiement n'a pas cet abonnement.",
+      "unknown_provider_status": "Le prestataire de paiement indique un statut qui ne peut pas être appliqué."
     }
   },
   "Gates": {

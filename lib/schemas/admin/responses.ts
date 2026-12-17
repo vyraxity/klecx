@@ -934,3 +934,202 @@ export const adminRefundApprovalDto = z.object({
   createdAt: iso,
   refund: adminRefundEligibilityDto,
 });
+
+// ── Backoffice Step 5.4: dispute evidence pack ─────────────────────────────
+
+export const adminDisputeEvidenceEventDto = z.object({
+  id: z.string(),
+  provider: z.string(),
+  providerEventId: z.string(),
+  type: z.string(),
+  status: z.string(),
+  error: z.string().nullable(),
+  receivedAt: iso,
+  processedAt: iso.nullable(),
+  transactionId: z.string().nullable(),
+  subscriptionId: z.string().nullable(),
+  customerId: z.string().nullable(),
+  refundId: z.string().nullable(),
+  disputeId: z.string().nullable(),
+  grossPaymentCents: z.number().int(),
+  taxCents: z.number().int(),
+  refundExTaxCents: z.number().int(),
+  disputeExTaxCents: z.number().int(),
+});
+
+export const adminDisputeEvidenceConsentDto = z.object({
+  id: z.string(),
+  kind: z.string(),
+  plan: planKey,
+  interval: z.enum(["month", "year"]),
+  version: z.string(),
+  checkoutId: z.string().nullable(),
+  createdAt: iso,
+});
+
+export const adminDisputeEvidenceLedgerDto = z.object({
+  id: z.string(),
+  type: z.string(),
+  planDelta: z.number().int(),
+  topupDelta: z.number().int(),
+  planAfter: z.number().int(),
+  topupAfter: z.number().int(),
+  generationId: z.string().nullable(),
+  reason: z.string().nullable(),
+  estimated: z.boolean(),
+  createdAt: iso,
+});
+
+export const adminDisputeEvidenceSignInDto = z.object({
+  createdAt: iso,
+  lastActiveAt: iso,
+  expiresAt: iso,
+  active: z.boolean(),
+  deviceLabel: z.string().nullable(),
+  country: z.string().nullable(),
+  client: z.string().nullable(),
+  /** Only populated when an approved IP reveal (`ipSubject` + `approvalId`) matches this person; always null otherwise. */
+  ipAddress: z.string().nullable(),
+});
+
+/** `GET /api/v1/admin/subscriptions/:id/dispute-evidence?paymentId=` (`billing.read`). No user content; dates, credits, kinds and counts only. */
+export const adminDisputeEvidenceDto = z.object({
+  generatedAt: iso,
+  subscription: z.object({
+    id: z.string(),
+    userId: z.string(),
+    plan: planKey,
+    interval: z.enum(["month", "year"]),
+    status: z.string(),
+    currentPeriodStart: iso.nullable(),
+    currentPeriodEnd: iso.nullable(),
+    cancelAtPeriodEnd: z.boolean(),
+    providerCustomerId: z.string().nullable(),
+    providerSubscriptionId: z.string().nullable(),
+    createdAt: iso,
+    updatedAt: iso,
+  }),
+  account: z.object({
+    userId: z.string(),
+    /** Masked (`j•••@g•••.com`) unless the admin holds `users.pii`. */
+    email: z.string(),
+    emailMasked: z.boolean(),
+    emailVerified: z.boolean(),
+    createdAt: iso,
+    deletedAt: iso.nullable(),
+    suspendedAt: iso.nullable(),
+  }),
+  terms: z.object({
+    version: z.string(),
+    consentVersionCurrent: z.string(),
+    refundPolicyPath: z.string(),
+  }),
+  payment: z.object({
+    paymentId: z.string().nullable(),
+    transactionId: z.string().nullable(),
+    paidAt: iso.nullable(),
+    creditsGranted: z.number().int().nullable(),
+    periodStart: iso,
+    periodEnd: iso,
+  }),
+  refundEligibility: adminRefundEligibilityDto,
+  billingEvents: z.array(adminDisputeEvidenceEventDto),
+  consents: z.array(adminDisputeEvidenceConsentDto),
+  creditLedger: z.array(adminDisputeEvidenceLedgerDto),
+  creditLedgerTruncated: z.boolean(),
+  usage: z.object({
+    totalCalls: z.number().int(),
+    totalCreditsCharged: z.number().int(),
+    byKind: z.array(
+      z.object({
+        kind: z.string(),
+        calls: z.number().int(),
+        creditsCharged: z.number().int(),
+      })
+    ),
+    byDay: z.array(
+      z.object({
+        day: z.string(),
+        calls: z.number().int(),
+        creditsCharged: z.number().int(),
+      })
+    ),
+    activityCounts: z.array(
+      z.object({
+        action: z.string(),
+        count: z.number().int(),
+        firstAt: iso,
+        lastAt: iso,
+      })
+    ),
+  }),
+  ipsIncluded: z.boolean(),
+  ipRevealApprovalId: z.string().nullable(),
+  signIns: z.array(adminDisputeEvidenceSignInDto),
+});
+
+// ── Backoffice Step 5.5: subscriptions out of step with the billing provider ──
+
+const driftInterval = z.enum(["month", "year"]);
+const adminDriftCurrentDto = z.object({
+  status: z.string(),
+  plan: planKey,
+  interval: driftInterval,
+  cancelAtPeriodEnd: z.boolean(),
+  currentPeriodEnd: iso.nullable(),
+  lastEventAt: iso.nullable(),
+});
+
+const adminBillingDriftDto = z.object({
+  id: z.string(),
+  subscriptionId: z.string(),
+  userId: z.string(),
+  providerSubscriptionId: z.string(),
+  reasons: z.array(z.string()),
+  local: z.object({
+    status: z.string(),
+    plan: planKey,
+    interval: driftInterval,
+    cancelAtPeriodEnd: z.boolean(),
+    currentPeriodEnd: iso.nullable(),
+  }),
+  provider: z.object({
+    status: z.string().nullable(),
+    plan: planKey.nullable(),
+    interval: driftInterval.nullable(),
+    currentPeriodEnd: iso.nullable(),
+  }),
+  current: adminDriftCurrentDto.nullable(),
+  detectedAt: iso,
+  lastSeenAt: iso,
+  resolvedAt: iso.nullable(),
+  resolution: z.enum(["cleared", "resynced", "dismissed"]).nullable(),
+  resolvedByAdminId: z.string().nullable(),
+  resolveReason: z.string().nullable(),
+  actions: z.object({ resync: z.boolean(), dismiss: z.boolean() }),
+});
+
+/** `GET /api/v1/admin/billing-drifts`. */
+export const adminBillingDriftListDto = z.object({
+  items: z.array(adminBillingDriftDto),
+  nextCursor: z.string().nullable(),
+  counts: z.object({ open: z.number(), resolved: z.number() }),
+});
+
+/** `POST /api/v1/admin/billing-drifts/:id/resync`. */
+export const adminResyncBillingDriftDto = z.object({
+  driftId: z.string(),
+  resolved: z.boolean(),
+  remainingReasons: z.array(z.string()),
+  event: z.string(),
+  applied: z.boolean(),
+  before: adminDriftCurrentDto,
+  after: adminDriftCurrentDto.nullable(),
+});
+
+/** `POST /api/v1/admin/billing-drifts/:id/dismiss`. */
+export const adminDismissBillingDriftDto = z.object({
+  driftId: z.string(),
+  resolution: z.literal("dismissed"),
+});
+

@@ -219,7 +219,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
       where: { job, status: "RUNNING", startedAt: { lt: new Date(now.getTime() - thresholds.jobStuckMinutes * 60_000), gte: dayAgo } },
       select: { id: true },
     });
-    if (stuckRun) alerts.push({ key: `job_stuck:${job}`, kind: "jobStuck", severity: "warning", values: { job } });
+    if (stuckRun) alerts.push({ key: `job_stuck:${job}`, kind: "jobStuck", severity: "warning", values: { job, minutes: thresholds.jobStuckMinutes } });
     const lastOk = await db.jobRun.findFirst({
       where: { job, status: "SUCCEEDED" },
       orderBy: { startedAt: "desc" },
@@ -327,6 +327,8 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
     const planMonthlyUsd = PLANS[row.payerPlan as PlanKey]?.priceMonthly ?? 0;
     const effectiveLimit = planMonthlyUsd > 0 ? Math.min(thresholds.accountCostSpikeUsd, planMonthlyUsd) : thresholds.accountCostSpikeUsd;
     if (costUsd > effectiveLimit) {
+      // The alert names the person (the backoffice links to /people/<userId>); an account
+      // whose user is gone keeps its credit-account id.
       const accountId = row.userId ?? row.billedAccountId;
       alerts.push({
         key: `account_cost_spike:${accountId}`,
@@ -365,10 +367,12 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
     thresholds.monthlyAiBudgetMicroUsd > 0 &&
     mtdProviderMicro > thresholds.monthlyAiBudgetMicroUsd
   ) {
+    // Warning, not critical: an overrun isn't an outage, and a critical alert would be
+    // emailed every hour for the rest of the month. The key carries the month.
     alerts.push({
-      key: "budget_exceeded",
+      key: `budget_exceeded:${monthStart.toISOString().slice(0, 7)}`,
       kind: "budgetExceeded",
-      severity: "critical",
+      severity: "warning",
       values: {
         mtdUsd: usd(mtdProviderMicro / MICRO_USD_PER_USD),
         budgetUsd: usd(thresholds.monthlyAiBudgetMicroUsd / MICRO_USD_PER_USD),

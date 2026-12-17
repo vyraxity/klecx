@@ -238,8 +238,19 @@ const ROWS: Row[] = [
   { route: "admin/subscriptions/[id]/cancel", method: "POST", params: () => ({ id: A.id }), body: () => ({ when: "now" }), expect: [403] },
   { route: "admin/subscriptions/[id]/change-plan", method: "POST", params: () => ({ id: A.id }), body: () => ({ plan: "PRO", interval: "month", proration: "none", creditsAction: "none" }), expect: [403] },
   { route: "admin/subscriptions/[id]/clear-dispute", method: "POST", params: () => ({ id: A.id }), body: () => ({ status: "ACTIVE" }), expect: [403] },
+  // Backoffice Step 5.4: dispute evidence pack.
+  { route: "admin/subscriptions/[id]/dispute-evidence", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/subscriptions", method: "GET", expect: [403] },
   { route: "admin/refund-approvals", method: "POST", body: () => ({ subscriptionId: "sub-of-a", amountCents: 499, note: "testing" }), expect: [403] },
+  // Backoffice Step 5.3: billing events inbox, re-run, checkouts.
+  { route: "admin/billing-events", method: "GET", expect: [403] },
+  { route: "admin/billing-events/[id]", method: "GET", params: () => ({ id: "evt-of-a" }), expect: [403] },
+  { route: "admin/billing-events/[id]/rerun", method: "POST", params: () => ({ id: "evt-of-a" }), body: () => ({}), expect: [403] },
+  { route: "admin/users/[id]/checkouts", method: "GET", params: () => ({ id: A.id }), expect: [403] },
+  // Backoffice Step 5.5: billing drifts.
+  { route: "admin/billing-drifts", method: "GET", expect: [403] },
+  { route: "admin/billing-drifts/[id]/resync", method: "POST", params: () => ({ id: A.id }), expect: [403] },
+  { route: "admin/billing-drifts/[id]/dismiss", method: "POST", params: () => ({ id: A.id }), body: () => ({ reason: "testing" }), expect: [403] },
   { route: "admin/metrics", method: "GET", expect: [403] },
   { route: "admin/alerts", method: "GET", expect: [403] },
   { route: "admin/features", method: "GET", expect: [403] },

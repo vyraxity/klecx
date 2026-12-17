@@ -55,7 +55,7 @@ export const monitoringThresholdsSchema = z.object({
   /** Step 3.5: minimum 7-day calls on a paid plan before `plan_margin_negative` fires. */
   planMarginMinCalls: z.number().int().min(1).max(1_000_000),
   /** Step 3.5: month-to-date AI provider budget in integer micro-USD (null = no budget alert). */
-  monthlyAiBudgetMicroUsd: z.number().int().positive().max(1_000_000_000_000_000).nullable(),
+  monthlyAiBudgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
 });
 
 export type MonitoringThresholds = z.infer<typeof monitoringThresholdsSchema>;
@@ -86,7 +86,7 @@ export type MonitoringThresholdsPatch = z.infer<typeof monitoringThresholdsPatch
 
 export const aiBudgetUpdateSchema = z
   .object({
-    monthlyAiBudgetMicroUsd: z.number().int().positive().max(1_000_000_000_000_000).nullable(),
+    monthlyAiBudgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
   })
   .strict();
 

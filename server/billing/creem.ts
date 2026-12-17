@@ -249,6 +249,27 @@ export function readCreemEventFinancials(type: string, object: unknown): CreemEv
   };
 }
 
+/**
+ * A Creem webhook body (already parsed) → the event the state machine reads.
+ * Used after the signature check, and by the admin re-run (Backoffice Step 5.3)
+ * on the payload stored in `billing_events`. Null when it has no id or type.
+ */
+export function parseCreemEvent(payload: unknown): NormalizedEvent | null {
+  const p = (payload ?? {}) as { id?: unknown; eventType?: unknown; created_at?: unknown; object?: unknown };
+  if (typeof p.id !== "string" || typeof p.eventType !== "string") return null;
+  const createdAt =
+    typeof p.created_at === "number" ? new Date(p.created_at) : new Date(String(p.created_at ?? ""));
+  return {
+    provider: "creem",
+    id: p.id,
+    type: p.eventType,
+    createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
+    object: p.object ?? null,
+    payload,
+    data: readCreemEventData(p.eventType, p.object),
+  };
+}
+
 export function createCreemProvider(config: CreemConfig, fetchImpl: FetchLike = fetch): BillingProvider {
   const base = config.apiBase.replace(/\/+$/, "");
 
@@ -364,22 +385,13 @@ export function createCreemProvider(config: CreemConfig, fetchImpl: FetchLike = 
       } catch {
         throw new WebhookSignatureError("Webhook body is not JSON");
       }
-      const p = payload as { id?: unknown; eventType?: unknown; created_at?: unknown; object?: unknown };
-      if (typeof p.id !== "string" || typeof p.eventType !== "string") {
-        throw new WebhookSignatureError("Webhook body has no id or eventType");
-      }
-      const createdAt =
-        typeof p.created_at === "number" ? new Date(p.created_at) : new Date(String(p.created_at ?? ""));
-      const event: NormalizedEvent = {
-        provider: "creem",
-        id: p.id,
-        type: p.eventType,
-        createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
-        object: p.object ?? null,
-        payload,
-        data: readCreemEventData(p.eventType, p.object),
-      };
+      const event = parseCreemEvent(payload);
+      if (!event) throw new WebhookSignatureError("Webhook body has no id or eventType");
       return event;
+    },
+
+    parseStoredEvent(payload) {
+      return parseCreemEvent(payload);
     },
 
     planForProduct(productId) {

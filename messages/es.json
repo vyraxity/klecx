@@ -1050,7 +1050,7 @@
         "searchCapNear": "Búsquedas web de hoy: {requests} del límite diario del proveedor de {cap} ({pct} %). Al llegar al límite, las búsquedas se detienen para todos hasta la medianoche UTC.",
         "searchCapReached": "Las búsquedas web de hoy alcanzaron el límite diario del proveedor ({requests} de {cap}): las búsquedas están desactivadas para todos hasta la medianoche UTC; las respuestas continúan sin ellas.",
         "jobFailed": "La tarea en segundo plano {job} falló en su última ejecución ({error}). Los detalles están en los registros.",
-        "jobStuck": "La tarea en segundo plano {job} empezó hace más de 15 minutos y no terminó.",
+        "jobStuck": "La tarea en segundo plano {job} empezó hace más de {minutes} minutos y no terminó.",
         "jobOverdue": "La tarea en segundo plano {job} no se ejecuta correctamente desde hace {hours} horas: revisa el programador (el flujo de trabajo cron) y CRON_SECRET.",
         "billingDrift": "Comprobación de facturación: {count, plural, one {# suscripción difiere} other {# suscripciones difieren}} del proveedor de pagos. Los ids de suscripción están en los registros (reconcile-billing).",
         "costDailySpike": "El coste del proveedor de IA hoy ({todayUsd} USD) es {ratio}× la media diaria de 14 días ({avgUsd} USD; umbral {multiplier}×).",
@@ -2581,7 +2581,15 @@
       "export_not_failed": "Solo se puede volver a generar una exportación que falló.",
       "grace_already_enforced": "Este periodo de gracia ya se aplicó; restaura a los miembros en su lugar.",
       "grace_active": "El periodo de gracia sigue en curso y el propietario sigue por encima de su límite; amplíalo en su lugar.",
-      "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo."
+      "event_already_processed": "Este evento de facturación ya se aplicó.",
+      "event_already_matched": "Solo un evento de facturación que no coincidió con nadie puede aplicarse a una persona.",
+      "provider_mismatch": "Este evento de facturación proviene de otro proveedor de pagos.",
+      "payload_unreadable": "No se puede leer el evento de facturación guardado.",
+      "grace_changed": "El periodo de gracia cambió mientras tanto. Recarga e inténtalo de nuevo.",
+      "drift_resolved": "Esta diferencia ya se resolvió.",
+      "subscription_replaced": "La persona tiene ahora otra suscripción. Descarta esta diferencia.",
+      "missing_at_provider": "El proveedor de pagos no tiene esa suscripción.",
+      "unknown_provider_status": "El proveedor de pagos indica un estado que no se puede aplicar."
     }
   },
   "Gates": {

@@ -39,7 +39,7 @@ async function cleanStep35() {
     where: {
       OR: [
         { key: "cost_daily_spike" },
-        { key: "budget_exceeded" },
+        { key: { startsWith: "budget_exceeded" } },
         { key: { startsWith: "account_cost_spike:usr_35_" } },
         { key: { startsWith: "plan_margin_negative:" } },
       ],
@@ -257,7 +257,7 @@ describe("Backoffice Step 3.5 — cost alerts in evaluateAlerts()", () => {
 
     // No budget set yet → does not fire.
     const alerts = await evaluateAlerts(NOW);
-    expect(alerts.find((a) => a.key === "budget_exceeded")).toBeUndefined();
+    expect(alerts.find((a) => a.kind === "budgetExceeded")).toBeUndefined();
 
     // Set $100 budget in monitoring_settings.
     await db.monitoringSetting.create({
@@ -265,10 +265,10 @@ describe("Backoffice Step 3.5 — cost alerts in evaluateAlerts()", () => {
     });
 
     const run = await runAlertChecks(NOW);
-    const budget = run.firing.find((a) => a.key === "budget_exceeded");
+    const budget = run.firing.find((a) => a.key === "budget_exceeded:2031-06");
     expect(budget).toBeDefined();
     expect(budget?.kind).toBe("budgetExceeded");
-    expect(budget?.severity).toBe("critical");
+    expect(budget?.severity).toBe("warning");
     expect(budget?.values.mtdUsd).toBe(120);
     expect(budget?.values.budgetUsd).toBe(100);
     expect(budget?.values.pct).toBe(120);
