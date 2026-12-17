@@ -50,6 +50,10 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/support-tickets", permission: "support.read" },
   { method: "GET", path: "/api/v1/admin/support-tickets/:id", permission: "support.read" },
   { method: "PATCH", path: "/api/v1/admin/support-tickets/:id", permission: "support.manage" },
+  // Backoffice Step 4.6: collaborator-limit grace periods.
+  { method: "GET", path: "/api/v1/admin/member-limit-graces", permission: "users.read" },
+  { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/extend", permission: "collaborators.manage" },
+  { method: "POST", path: "/api/v1/admin/users/:id/member-limit-grace/restore", permission: "collaborators.manage" },
   { method: "GET", path: "/api/v1/admin/features", permission: "features.read" },
   { method: "GET", path: "/api/v1/admin/features/history", permission: "features.read" },
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },

@@ -449,6 +449,81 @@ export async function enforceEndedGrace(ownerId: string, now: Date = new Date())
   return true;
 }
 
+export const MAX_GRACE_EXTENSION_DAYS = 30;
+
+/**
+ * Distinct people currently suspended for a plan limit across `ownerId`'s
+ * non-deleted workspaces and projects (excludes account-deletion suspensions
+ * and the owner themselves).
+ */
+export async function countPlanLimitSuspendedCollaborators(ownerId: string): Promise<number> {
+  const suspendedWhere = {
+    suspendedAt: { not: null },
+    NOT: { suspendedReason: "account_deleted" },
+    userId: { not: ownerId },
+  };
+  const [ws, proj] = await Promise.all([
+    db.workspaceMember.findMany({
+      where: { workspace: { ownerId, deletedAt: null }, ...suspendedWhere },
+      select: { userId: true },
+    }),
+    db.projectMember.findMany({
+      where: { project: { ownerId, deletedAt: null }, ...suspendedWhere },
+      select: { userId: true },
+    }),
+  ]);
+  const people = new Set<string>();
+  for (const r of ws) people.add(r.userId);
+  for (const r of proj) people.add(r.userId);
+  return people.size;
+}
+
+export interface ExtendGraceResult {
+  ownerId: string;
+  limit: number;
+  previousGraceEndsAt: Date;
+  graceEndsAt: Date;
+  daysAdded: number;
+}
+
+/**
+ * Extends an owner's active (not yet enforced) collaborator-limit grace period
+ * by `days` (1–30). When the original end date has already passed while waiting
+ * for enforcement, extends from `now` so the owner receives the full `days`.
+ */
+export async function extendGrace(
+  ownerId: string,
+  days: number,
+  now: Date = new Date()
+): Promise<ExtendGraceResult> {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_GRACE_EXTENSION_DAYS) {
+    throw Errors.validation(`days must be an integer between 1 and ${MAX_GRACE_EXTENSION_DAYS}`);
+  }
+  const grace = await db.memberLimitGrace.findUnique({ where: { ownerId } });
+  if (!grace) {
+    throw Errors.notFound("Collaborator-limit grace period");
+  }
+  if (grace.enforcedAt !== null) {
+    throw Errors.conflict(
+      "This grace period has already been enforced; restore members instead",
+      "grace_already_enforced"
+    );
+  }
+  const base = grace.graceEndsAt > now ? grace.graceEndsAt : now;
+  const graceEndsAt = new Date(base.getTime() + days * DAY_MS);
+  const updated = await db.memberLimitGrace.update({
+    where: { ownerId },
+    data: { graceEndsAt },
+  });
+  return {
+    ownerId,
+    limit: updated.limit,
+    previousGraceEndsAt: grace.graceEndsAt,
+    graceEndsAt: updated.graceEndsAt,
+    daysAdded: days,
+  };
+}
+
 /**
  * Owner-only "Keep active" toggle. On a workspace, a member inherited from the
  * project is stored on the project row (when the same person owns both).

@@ -2557,7 +2557,8 @@
       "account_purged": "This account was already erased.",
       "purge_started": "An erase of this account was started, so it can't be restored.",
       "restore_window_over": "The restore period for this account is over.",
-      "export_not_failed": "Only a failed export can be run again."
+      "export_not_failed": "Only a failed export can be run again.",
+      "grace_already_enforced": "This grace period has already been enforced; restore members instead."
     }
   },
   "Gates": {

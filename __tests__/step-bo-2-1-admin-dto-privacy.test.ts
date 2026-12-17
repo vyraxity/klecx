@@ -243,11 +243,18 @@ beforeAll(async () => {
     },
     update: {},
   });
+  // Step 4.6: a collaborator-limit grace period for the seeded user.
+  await db.memberLimitGrace.upsert({
+    where: { ownerId: userId },
+    create: { ownerId: userId, limit: 2, graceEndsAt: new Date(Date.now() + 7 * 86_400_000) },
+    update: {},
+  });
 });
 
 afterAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
+  await db.memberLimitGrace.deleteMany({ where: { ownerId: userId } });
   await db.costDailyUserBreakdown.deleteMany({ where: { userId } });
   await db.costDailyAccount.deleteMany({ where: { billedAccountId: accountId } });
   await db.featureFlag.deleteMany({ where: { key: "voiceInput", updatedByAdminId: "adm_privacy" } });

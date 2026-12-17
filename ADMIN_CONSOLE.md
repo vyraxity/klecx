@@ -54,7 +54,8 @@ How to use this file:
 ### 8. Collaborator limit grace periods
 - **Found:** F1.3 / Step 8.4.
 - **Why:** see owners over their collaborator limit, when their 14-day grace ends, who was suspended; extend a grace or restore people as a support gesture.
-- **Today:** `member_limit_grace` table (`enforcedAt` set once enforcement ran); `startOverLimitGrace()`, `enforceMemberLimit()`, `restoreWithinLimit()` in `server/services/member-limits.ts`.
+- **Today:** `member_limit_grace` table (`enforcedAt` set once enforcement ran); `startOverLimitGrace()`, `enforceMemberLimit()`, `restoreWithinLimit()`, `extendGrace()` in `server/services/member-limits.ts`.
+- **Built in Backoffice Step 4.6:** `GET /api/v1/admin/member-limit-graces?state=active|enforced&cursor&limit` (`users.read`; owner email/name gated by `users.pii`, effective plan, collaborators vs limit, grace end, plan-limit suspended member count, active/enforced counts), `POST /api/v1/admin/users/:id/member-limit-grace/extend { days ≤ 30, reason }` (`collaborators.manage`; calls `extendGrace()`, audited `ADMIN_EXTEND_MEMBER_LIMIT_GRACE`), and `POST /api/v1/admin/users/:id/member-limit-grace/restore { reason }` (`collaborators.manage`; calls `restoreWithinLimit()`, audited `ADMIN_RESTORE_MEMBER_LIMIT`) in `server/services/admin-member-limits.ts`. Backoffice: People → Over collaborator limit.
 
 ### 9. Reset a person's username-change limit
 - **Found:** earlier steps.
