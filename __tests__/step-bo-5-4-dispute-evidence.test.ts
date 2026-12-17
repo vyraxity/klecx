@@ -124,11 +124,11 @@ beforeAll(async () => {
         userId,
         receivedAt: t1,
         processedAt: t1,
-        payload: {
+        payload: { id: `evt_paid_1_${sfx}`, eventType: "subscription.paid", object: {
           id: providerSubId,
           customer: providerCusId,
           last_transaction: { id: tx1, amount: 1500, tax_amount: 0, amount_paid: 1500 },
-        },
+        } },
       },
       {
         provider: "creem",
@@ -138,11 +138,11 @@ beforeAll(async () => {
         userId,
         receivedAt: t2,
         processedAt: t2,
-        payload: {
+        payload: { id: `evt_paid_2_${sfx}`, eventType: "subscription.paid", object: {
           id: providerSubId,
           customer: providerCusId,
           last_transaction: { id: tx2, amount: 1500, tax_amount: 150, amount_paid: 1650 },
-        },
+        } },
       },
       {
         provider: "creem",
@@ -152,12 +152,12 @@ beforeAll(async () => {
         userId,
         receivedAt: tDispute,
         processedAt: tDispute,
-        payload: {
+        payload: { id: `evt_disp_${sfx}`, eventType: "dispute.created", object: {
           id: disputeId,
           amount: 1650,
           subscription: { id: providerSubId, customer: providerCusId },
           transaction: { id: tx2, amount_paid: 1650, tax_amount: 150 },
-        },
+        } },
       },
     ],
   });
@@ -299,6 +299,11 @@ describe("Backoffice Step 5.4 — GET /api/v1/admin/subscriptions/:id/dispute-ev
 
     // Defaults to the disputed payment (tx2).
     expect(data.payment.transactionId).toBe(tx2);
+    // The stored webhook body is read like the webhook reads it (`object`).
+    const dispute = data.billingEvents.find((e: { type: string }) => e.type === "dispute.created");
+    expect(dispute).toMatchObject({ disputeId, transactionId: tx2, disputeExTaxCents: 1500 });
+    const paid2 = data.billingEvents.find((e: { providerEventId: string }) => e.providerEventId === `evt_paid_2_${sfx}`);
+    expect(paid2).toMatchObject({ transactionId: tx2, grossPaymentCents: 1500, taxCents: 150 });
     expect(data.payment.creditsGranted).toBe(2000);
 
     // Consents, billing events, credit ledger (period 2 only), usage, activity counts.

@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@/server/db/generated/client";
 import { db } from "@/server/db/client";
 import { Errors } from "@/server/http/errors";
 import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
@@ -29,10 +30,14 @@ import { TERMS_VERSION } from "@/lib/legal/terms";
 const BILLING_EVENTS_LIMIT = 200;
 const CONSENTS_LIMIT = 50;
 const LEDGER_LIMIT = 2000;
-const GENERATIONS_LIMIT = 10_000;
 const SIGN_INS_LIMIT = 50;
 
 export const ADMIN_EXPORTED_DISPUTE_EVIDENCE = "ADMIN_EXPORTED_DISPUTE_EVIDENCE";
+
+/** The event's `object` (Creem's webhook body is `{ id, eventType, object }`). */
+function payloadObject(payload: unknown): unknown {
+  return payload && typeof payload === "object" ? (payload as { object?: unknown }).object : undefined;
+}
 
 /** Extract the provider transaction id from a `subscription.paid` ledger key (`<provider>:paid:<txId>`). */
 function transactionIdFromGrantKey(key: string): string | null {
@@ -88,7 +93,8 @@ export async function getAdminDisputeEvidence(
     db.creditAccount.findUnique({ where: { userId: sub.userId }, select: { id: true } }),
     db.billingEvent.findMany({
       where: { userId: sub.userId },
-      orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+      // The latest events (the dispute among them), put back in time order below.
+      orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
       take: BILLING_EVENTS_LIMIT,
       select: {
         id: true,
@@ -133,9 +139,10 @@ export async function getAdminDisputeEvidence(
     }),
   ]);
 
-  const parsedEvents = rawEvents.map((e) => {
-    const data = readCreemEventData(e.type, e.payload);
-    const fin = readCreemEventFinancials(e.type, e.payload);
+  const parsedEvents = [...rawEvents].reverse().map((e) => {
+    const object = payloadObject(e.payload);
+    const data = readCreemEventData(e.type, object);
+    const fin = readCreemEventFinancials(e.type, object);
     return {
       id: e.id,
       provider: e.provider,
@@ -215,19 +222,13 @@ export async function getAdminDisputeEvidence(
   // Determine the payment's period [periodStart, periodEnd].
   let periodStart: Date;
   let periodEnd: Date;
-  if (matchedGrant && account) {
-    const nextGrant = await db.creditLedger.findFirst({
-      where: {
-        accountId: account.id,
-        type: "GRANT",
-        planDelta: { gt: 0 },
-        createdAt: { gt: matchedGrant.createdAt },
-      },
-      orderBy: { createdAt: "asc" },
-      select: { createdAt: true },
-    });
+  if (matchedGrant) {
+    // The period a payment paid for runs to the next payment (a yearly plan's
+    // monthly grants in between are part of the same payment), else to the
+    // subscription's current period end.
+    const nextPayment = paidGrants[paidGrants.indexOf(matchedGrant) + 1];
     periodStart = matchedGrant.createdAt;
-    periodEnd = nextGrant?.createdAt ?? sub.currentPeriodEnd ?? now;
+    periodEnd = nextPayment?.createdAt ?? sub.currentPeriodEnd ?? now;
   } else if (matchedEvent) {
     periodStart = sub.currentPeriodStart ?? matchedEvent.receivedAt;
     periodEnd = sub.currentPeriodEnd ?? now;
@@ -261,7 +262,9 @@ export async function getAdminDisputeEvidence(
   });
 
   // Load credit ledger, generation aggregates, and activity counts for [periodStart, periodEnd].
-  const [ledgerRows, generations, activityGroups] = await Promise.all([
+  if (periodEnd > now) periodEnd = now;
+
+  const [ledgerRows, generationGroups, activityGroups] = await Promise.all([
     account
       ? db.creditLedger.findMany({
           where: { accountId: account.id, createdAt: { gte: periodStart, lte: periodEnd } },
@@ -281,20 +284,18 @@ export async function getAdminDisputeEvidence(
           },
         })
       : Promise.resolve([]),
+    // Counted in the database (no row limit): finished calls billed to this account, per kind and UTC day.
     account
-      ? db.generation.findMany({
-          where: {
-            billedAccountId: account.id,
-            createdAt: { gte: periodStart, lte: periodEnd },
-          },
-          orderBy: { createdAt: "asc" },
-          take: GENERATIONS_LIMIT,
-          select: {
-            kind: true,
-            chargedCredits: true,
-            createdAt: true,
-          },
-        })
+      ? db.$queryRaw<{ kind: string; day: string; calls: bigint; credits: bigint | null }[]>(Prisma.sql`
+          SELECT kind::text AS kind,
+                 to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+                 COUNT(*)::bigint AS calls,
+                 COALESCE(SUM(charged_credits), 0)::bigint AS credits
+          FROM generations
+          WHERE billed_account_id = ${account.id}
+            AND status = 'COMPLETED'
+            AND created_at >= ${periodStart} AND created_at <= ${periodEnd}
+          GROUP BY 1, 2`)
       : Promise.resolve([]),
     db.activityLog.groupBy({
       by: ["action"],
@@ -327,21 +328,21 @@ export async function getAdminDisputeEvidence(
   let totalCalls = 0;
   let totalCreditsCharged = 0;
 
-  for (const g of generations) {
-    const credits = g.chargedCredits ?? 0;
-    totalCalls += 1;
+  for (const g of generationGroups) {
+    const calls = Number(g.calls);
+    const credits = Number(g.credits ?? 0);
+    totalCalls += calls;
     totalCreditsCharged += credits;
 
     const k = byKindMap.get(g.kind) ?? { calls: 0, creditsCharged: 0 };
-    k.calls += 1;
+    k.calls += calls;
     k.creditsCharged += credits;
     byKindMap.set(g.kind, k);
 
-    const day = g.createdAt.toISOString().slice(0, 10);
-    const d = byDayMap.get(day) ?? { calls: 0, creditsCharged: 0 };
-    d.calls += 1;
+    const d = byDayMap.get(g.day) ?? { calls: 0, creditsCharged: 0 };
+    d.calls += calls;
     d.creditsCharged += credits;
-    byDayMap.set(day, d);
+    byDayMap.set(g.day, d);
   }
 
   const byKind = [...byKindMap.entries()]
