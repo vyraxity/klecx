@@ -56,6 +56,18 @@ export const ALERT_THRESHOLDS = DEFAULT_ALERT_THRESHOLDS;
 
 const QUIET_MS = { critical: 60 * 60_000, warning: 6 * 60 * 60_000 };
 const DAY_MS = 24 * 60 * 60_000;
+/**
+ * Backoffice Step 6.3: the checks run hourly, so an alert not seen for this
+ * long has stopped firing even if no run marked it (the checks didn't run).
+ * Runs only mark alerts last seen within this window, so a run never touches
+ * alerts from another time (tests use far-apart fixed dates on one database).
+ */
+export const ALERT_STALE_MS = 2 * DAY_MS;
+
+/** Stopped firing: marked by a run, or not seen for `ALERT_STALE_MS`. */
+export function alertHasCleared(row: { clearedAt: Date | null; lastSeenAt: Date }, now: Date): boolean {
+  return row.clearedAt !== null || now.getTime() - row.lastSeenAt.getTime() >= ALERT_STALE_MS;
+}
 const MICRO_USD_PER_USD = 1_000_000;
 const PROVIDER_CATEGORIES = new Set(["rate_limit", "unavailable", "timeout", "unknown", "auth", "invalid_request"]);
 const ANSWER_KINDS = ["TEXT", "ANNOTATION_REPLY", "QUESTION_BATCH", "DOCUMENT_REVIEW"] as const;
@@ -401,27 +413,49 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<Alert[]> {
 /**
  * Evaluates, records and emails. Returns what fired and what was emailed.
  * Idempotent within the quiet periods, so running it often is safe.
+ *
+ * Backoffice Step 6.3: an alert that fires after it had stopped (`cleared_at`
+ * set) is a **new incident**: its first-seen time, count and acknowledgement
+ * start again. An alert isn't emailed while it is **snoozed** (`snoozed_until`
+ * in the future) nor while this incident is **acknowledged**. Alerts that no
+ * longer fire are marked cleared.
  */
 export async function runAlertChecks(now: Date = new Date()) {
   const alerts = await evaluateAlerts(now);
   const toSend: Alert[] = [];
   for (const a of alerts) {
     const existing = await db.monitoringAlert.findUnique({ where: { key: a.key } });
-    const due = !existing?.lastSentAt || now.getTime() - existing.lastSentAt.getTime() >= QUIET_MS[a.severity];
+    const newIncident = !existing || alertHasCleared(existing, now);
+    const acknowledged = !!existing?.acknowledgedAt && !newIncident;
+    const snoozed = !!existing?.snoozedUntil && existing.snoozedUntil > now;
+    const quietOver = !existing?.lastSentAt || now.getTime() - existing.lastSentAt.getTime() >= QUIET_MS[a.severity];
+    const due = quietOver && !snoozed && !acknowledged;
     const details = { kind: a.kind, values: a.values } as Prisma.InputJsonValue;
+    const resetAck = { acknowledgedAt: null, acknowledgedByAdminId: null, ackNote: null };
     await db.monitoringAlert.upsert({
       where: { key: a.key },
       create: { key: a.key, severity: a.severity, summary: a.kind, details, firstSeenAt: now, lastSeenAt: now },
-      update: {
-        severity: a.severity,
-        summary: a.kind,
-        details,
-        lastSeenAt: now,
-        occurrences: { increment: 1 },
-      },
+      update: newIncident
+        ? { severity: a.severity, summary: a.kind, details, firstSeenAt: now, lastSeenAt: now, occurrences: 1, clearedAt: null, ...resetAck }
+        : {
+            severity: a.severity,
+            summary: a.kind,
+            details,
+            lastSeenAt: now,
+            occurrences: { increment: 1 },
+          },
     });
     if (due) toSend.push(a);
   }
+  // What no longer fires has cleared.
+  await db.monitoringAlert.updateMany({
+    where: {
+      clearedAt: null,
+      key: { notIn: alerts.map((a) => a.key) },
+      lastSeenAt: { gte: new Date(now.getTime() - ALERT_STALE_MS), lt: now },
+    },
+    data: { clearedAt: now },
+  });
 
   let emailed = false;
   if (toSend.length) {

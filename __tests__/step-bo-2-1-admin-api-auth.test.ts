@@ -78,6 +78,9 @@ function sample(entry: { method: Method; path: string }): { path: string; body?:
   if (entry.path.endsWith("/refund-approvals")) return { path: p, body: JSON.stringify({ subscriptionId: "sub-none", amountCents: 499, note: "first purchase" }) };
   // Backoffice Step 5.5.
   if (entry.path.endsWith("/billing-drifts/:id/dismiss")) return { path: p, body: JSON.stringify({ reason: "fixed in Creem" }) };
+  // Backoffice Step 6.3.
+  if (entry.path.endsWith("/alerts/:id/acknowledge")) return { path: p, body: JSON.stringify({ note: "looking into it" }) };
+  if (entry.path.endsWith("/alerts/:id/snooze")) return { path: p, body: JSON.stringify({ hours: 2, reason: "known issue" }) };
   return { path: p };
 }
 

@@ -244,3 +244,18 @@ export const adminBillingDriftsQuerySchema = z.object({
 /** Backoffice Step 5.5: `POST /api/v1/admin/billing-drifts/:id/dismiss`. */
 export const adminDismissBillingDriftSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
+
+/** Backoffice Step 6.3: `GET /api/v1/admin/alerts`. */
+export const adminAlertListQuery = z.object({
+  state: z.enum(["open", "acknowledged", "snoozed", "cleared"]).optional(),
+  cursor: z.string().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+/** Backoffice Step 6.3: `POST /api/v1/admin/alerts/:id/acknowledge`. */
+export const adminAcknowledgeAlertSchema = z.object({ note: z.string().trim().min(3).max(500) }).strict();
+
+/** Backoffice Step 6.3: `POST /api/v1/admin/alerts/:id/snooze`. */
+export const adminSnoozeAlertSchema = z
+  .object({ hours: z.number().int().min(1).max(72), reason: z.string().trim().min(3).max(500) })
+  .strict();
