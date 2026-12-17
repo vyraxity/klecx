@@ -314,7 +314,7 @@ export async function resyncBillingDrift(caller: AdminCaller, driftId: string) {
   );
 
   // Notifications and collaborator limits, as after the webhook.
-  await runEffects(outcome, event, provider, { admin: "billing-drift-resync", driftId: drift.id });
+  await runEffects(outcome, event, provider, { admin: "billing-drift-resync", driftId: drift.id }, { skipAlerts: true });
 
   return {
     driftId: drift.id,
