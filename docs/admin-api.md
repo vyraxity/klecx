@@ -133,6 +133,12 @@ All `/api/v1/admin/costs/*`, `/api/v1/admin/users/:id/costs`, and `/api/v1/admin
 
 Admins manage accounts and money, not content (guide A4). Every admin route declares `response:`, a zod **allow-list** in `lib/schemas/admin/responses.ts`; `route()` parses the handler's result with it, so unlisted keys never leave Klecx. `__tests__/step-bo-2-1-admin-dto-privacy.test.ts` fails when a schema or a real answer contains a forbidden key (`title`, `content`, `text`, `prompt`, `body`, `markdown`, `token`, `secret`, `answer`, `transcript`, …) that its `ALLOWED` map doesn't name with a reason. Admin answers are English and skip the deleted-user name translation.
 
+## Cost alerts, thresholds and AI budget (Backoffice Step 3.5)
+
+- `GET /api/v1/admin/monitoring/thresholds` (`alerts.read`) and `PUT /api/v1/admin/monitoring/thresholds` (`alerts.manage`, audited `ADMIN_UPDATE_MONITORING_THRESHOLDS`): reads and updates editable alert thresholds stored one key per row in `monitoring_settings`, merged over the code defaults in `ALERT_THRESHOLDS`.
+- `GET /api/v1/admin/costs/budget` (`costs.read`) and `PUT /api/v1/admin/costs/budget` (`costs.manage`, audited `ADMIN_SET_AI_BUDGET`): reads and sets `monthlyAiBudgetMicroUsd` (integer micro-USD or `null` to clear) in `monitoring_settings`, so Finance staff (`costs.manage` without `alerts.manage`) can sync the AI provider monthly budget from Costs → Budgets.
+- `evaluateAlerts()` (`server/monitoring/alerts.ts`) reads thresholds from `monitoring_settings` and adds four cost rollup checks over `cost_daily` and `cost_daily_accounts`: `cost_daily_spike`, `account_cost_spike` (names the account id), `plan_margin_negative` (paid plans only), and `budget_exceeded`.
+
 ## Subscriptions (Backoffice Step 5.1)
 
 Every `billing.manage` write needs the token's `reason` claim (400 `reason_required` otherwise; the dev-cookie path has none) and is audited on the person. Each action changes our row the way the Creem webhook that follows will, so the webhook finds the same state (`subscription.scheduled_cancel`, `subscription.canceled`, `subscription.update`). Plan changes by support skip the `checkout` feature switch and the consent checkbox (they are not purchases by the person). With `charge_immediately`, Creem says it starts a new billing cycle from today (docs.creem.io, "Subscription upgrades", read 2026-12-17): check in test mode whether the `subscription.paid` that follows grants the new plan's full allowance.

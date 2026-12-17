@@ -1052,7 +1052,11 @@
         "jobFailed": "La tarea en segundo plano {job} falló en su última ejecución ({error}). Los detalles están en los registros.",
         "jobStuck": "La tarea en segundo plano {job} empezó hace más de 15 minutos y no terminó.",
         "jobOverdue": "La tarea en segundo plano {job} no se ejecuta correctamente desde hace {hours} horas: revisa el programador (el flujo de trabajo cron) y CRON_SECRET.",
-        "billingDrift": "Comprobación de facturación: {count, plural, one {# suscripción difiere} other {# suscripciones difieren}} del proveedor de pagos. Los ids de suscripción están en los registros (reconcile-billing)."
+        "billingDrift": "Comprobación de facturación: {count, plural, one {# suscripción difiere} other {# suscripciones difieren}} del proveedor de pagos. Los ids de suscripción están en los registros (reconcile-billing).",
+        "costDailySpike": "El coste del proveedor de IA hoy ({todayUsd} USD) es {ratio}× la media diaria de 14 días ({avgUsd} USD; umbral {multiplier}×).",
+        "accountCostSpike": "La cuenta {userId} ({plan}) costó {usd} USD hoy en el proveedor de IA (umbral {limitUsd} USD).",
+        "planMarginNegative": "El valor realizado de 7 días del plan {plan} ({realizedUsd} USD) está por debajo de su coste de proveedor de IA ({costUsd} USD) en {calls} llamadas.",
+        "budgetExceeded": "El coste acumulado del proveedor de IA para {month} ({mtdUsd} USD) superó el presupuesto mensual de {budgetUsd} USD ({pct} %)."
       }
     },
     "passwordSetCode": {
