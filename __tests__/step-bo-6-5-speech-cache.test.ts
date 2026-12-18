@@ -309,6 +309,18 @@ describe("Backoffice Step 6.5 — speech cache service and regeneration", () => 
     expect(regenerated.cached).toBe(false);
     expect(synthCalls).toBe(1);
     expect(await db.speechCache.findUnique({ where: { key: seg.key } })).not.toBeNull();
+
+    // A late retry of the first delete (same Idempotency-Key) answers the first result
+    // and leaves the freshly cached clip alone.
+    const lateReplay = await deleteAdminSpeechCache(
+      makeAdmin({ idempotencyKey: idemKey, reason: "Garbled audio reported via diagnostic id" }),
+      seg.key
+    );
+    expect(lateReplay).toEqual({ deleted: true, key: seg.key });
+    expect(await db.speechCache.findUnique({ where: { key: seg.key } })).not.toBeNull();
+    expect(
+      await db.auditLog.count({ where: { action: "ADMIN_DELETE_SPEECH_CACHE", targetId: seg.key } })
+    ).toBe(1);
   });
 
   it("keeps the speech_cache row intact if deleting the storage file fails", async () => {

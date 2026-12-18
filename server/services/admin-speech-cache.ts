@@ -176,6 +176,12 @@ export async function deleteAdminSpeechCache(
     throw Errors.badRequest("Invalid speech cache key", "invalid_cache_key");
   }
 
+  // A retry of a delete that already went through answers the first result,
+  // even if a new play has cached the same clip again since (it isn't deleted twice).
+  if (await earlierDelete(admin, key)) {
+    return { deleted: true, key };
+  }
+
   const existing = await db.speechCache.findUnique({
     where: { key },
     select: {
@@ -190,9 +196,6 @@ export async function deleteAdminSpeechCache(
   });
 
   if (!existing) {
-    if (await earlierDelete(admin, key)) {
-      return { deleted: true, key };
-    }
     throw new ApiError(404, "speech_cache_not_found", "Speech cache entry not found");
   }
 
