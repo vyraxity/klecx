@@ -118,11 +118,11 @@ In order of expected effect. Measure before and after each with `npm run analyze
 - **Tables and wide content** (Markdown tables, code, usage tables): horizontal scroll inside the block, never the page (the pseudo-locale journey already checks no page-level sideways scroll).
 - **Long-press / context menus** where desktop uses hover (hovercards, tooltips, quick-fix previews).
 
-### 3.3 Later (owner to decide; add to `OPEN_DECISIONS.md` when it comes up)
+### 3.3 Later in the upgrade (owner said yes, 2026-12-18; Wave 6 in §5)
 
-- **Push notifications** (mentions, invitations, ready exports): needs the service worker, permission, a push service and a new setting; iOS only for installed apps (16.4+).
-- **Share target:** "Share to Klecx" from other apps (text, links, files) to start a workspace (`share_target` in the manifest).
-- **Offline reading** of recent workspaces (cached on the device, encrypted? cleared on sign-out) — privacy review first.
+- **Push notifications** (mentions, invitations, ready exports): standard Web Push from our service worker with VAPID keys (no third-party push company; the browsers' own push services deliver it), a permission asked at a useful moment (never on first visit), a per-kind setting next to the email ones in Settings → Notifications, subscriptions stored per device and removed on sign-out. iOS delivers it **only to the installed app** (16.4+). New env `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (owner sets them in Vercel; never in git), Privacy Policy and the data export updated.
+- **Share target:** "Share to Klecx" from other apps (text, links, files) opens a new workspace with the shared text in the composer and files attached (`share_target` in the manifest, a POST handled by the service worker for files). Installed app only (Android; iOS doesn't support share targets for web apps).
+- **Offline reading** of recently opened workspaces: a copy of the last N workspaces' answers on the device (IndexedDB, not the service worker's HTTP cache), read-only while offline, **deleted on sign-out and when access is lost**, off for shared workspaces whose owner turns sharing off. Privacy review first (a phone that's shared or lost keeps the copy until sign-out): decide the N, whether it's opt-in (recommended) and whether to encrypt it, before building.
 
 ---
 
@@ -136,27 +136,39 @@ In order of expected effect. Measure before and after each with `npm run analyze
 
 ---
 
-## 5. Steps (one PR each, in this order)
+## 5. Steps and waves
 
-Branches `fix/M<n>-<short-title>` from `dev`, tests and `en`/`es`/`fr` text in the same PR, each step checked on the phone viewport (and the `mobile` e2e project) before the PR. M1–M4 are small and answer the owner's asks first; M10 (performance, §2) can run alongside any of them.
+**Owner's decisions (2026-12-18):** the installed app, signed out, opens **sign-in**; the service worker uses **Serwist**; the **side drawer stays** (no bottom bar). Push notifications, share target and offline reading are in (Wave 6).
 
-| Step | What | Covers |
-| --- | --- | --- |
-| **M1** Phone basics | `viewport` export (`viewport-fit=cover`, `interactive-widget=resizes-content`, `theme-color` light/dark), safe-area insets on all edges, inputs ≥ 16 px on phones, Apple web-app metadata, no shortcut hints on touch, compact cookie bar | W4, W8, W10, W12, §3.1 viewport |
-| **M2** Rename in a dialog on phones | Top-bar title and ⋯ → Rename open the existing rename dialog below `md`; projects too | W1, §3.0 |
-| **M3** Installed app start | Manifest `id`/`scope`/`start_url`, maskable icons, shortcuts (New workspace, Settings); `useDisplayMode()`; standalone `/` → `/workspaces`; sign-out → sign-in in the app; external links (OAuth, Creem checkout/portal) checked from the installed app | §3.0, §3.1 manifest/standalone |
-| **M4** Splash screen | iOS startup images, the in-app logo screen, Android maskable icon/background | §3.0 |
-| **M5** Service worker | App shell/static caching (no signed-in content), `/offline`, "new version — Reload", caches cleared on sign-out; install prompt (Android) and the iOS "Add to Home Screen" hint | §3.1 |
-| **M6** Top bar, composer, answer card | Language off the phone top bar, one-row composer, inline avatar, one-row actions, collapsible onboarding checklist | W2, W3, W5, W11 |
-| **M7** Touch selection | Docked Comment/Ask bar, Ask in a bottom sheet, quick fixes and hovercards by tap | W6, §3.2 |
-| **M8** Bottom sheets and Back | Dialogs as bottom sheets on phones (Share, username, upgrade, confirmations, model picker, attachments); Back closes sheets/drawer/columns before leaving the page | W7, W13, §3.2 |
-| **M9** Settings on phones | `/settings` as a list on phones, back arrows, Usage layout | W9 |
-| **M10** Performance | §2, measured with Lighthouse Mobile in CI (§4) | §2, §4 |
-| **M11** Read-aloud and keyboard | Player at the bottom on phones, Media Session controls, composer above the keyboard (`visualViewport`), `overscroll-behavior` | §3.2 |
+Each step = one PR in `vyraxity/klecx`, branch `fix/M<n>-<short-title>` from the latest `dev`, tests and `en`/`es`/`fr` text in the same PR, checked on the phone viewport (and the `mobile` e2e project) before the PR. The steps of one wave touch different files, so each can be built in its own thread at the same time; where two share a file the table says which merges first (the second merges `dev` in before its PR).
 
-**Owner decisions before the step that needs them** (recommendation first):
-
-- M3: the installed app, signed out, opens **sign-in** (recommended) or the landing page.
-- M5: **Serwist** (maintained, fits Next.js; recommended) or a hand-written worker.
-- M6/M8: keep the **drawer** (recommended for now: fewer changes, the app has few top-level places) or add a bottom bar.
-- Later (§3.3): push notifications, share target, offline reading.
+| Step | What | Main files | Covers |
+| --- | --- | --- | --- |
+| **Wave 1** | | | |
+| **M1** Phone basics | `viewport` export (`viewport-fit=cover`, `interactive-widget=resizes-content`, `theme-color` light/dark), safe-area insets on all edges, inputs ≥ 16 px on phones, no shortcut hints on touch, compact cookie bar | `app/layout.tsx` (viewport), `app/globals.css`, cookie notice, sidebar `kbd` | W4, W8, W10, W12 |
+| **M2** Rename in a dialog on phones | Top-bar title and ⋯ → Rename open the existing rename dialog below `md`; projects too | `components/layout/topbar.tsx`, `app-shell.tsx`, project page title | W1, §3.0 |
+| **M3** Installed app start | Manifest `id`/`scope`/`start_url`, shortcuts; `useDisplayMode()`; standalone `/` → `/workspaces`; sign-out → sign-in in the app; OAuth and Creem checkout/portal checked from the installed app | `app/manifest.ts`, landing page (hero), `components/auth/Logout.tsx`, new `lib/pwa/` | §3.0, §3.1 |
+| **M4** Lighthouse Mobile in CI | Mobile run next to desktop in `scripts/lighthouse.mjs` (report only), baseline numbers recorded here | `scripts/lighthouse.mjs`, `.github/workflows/e2e.yml` | §4 |
+| **Wave 2** | | | |
+| **M5** Splash screen | iOS startup images, the in-app logo screen (installed app only), maskable icons | new `app/splash/`, `app/icon.tsx`, `app/layout.tsx` metadata (`appleWebApp`), app shell | §3.0 |
+| **M6** Service worker (Serwist) | Static/app-shell caching (no signed-in content), `/offline`, "new version — Reload", caches cleared on sign-out; Android install prompt and the iOS "Add to Home Screen" hint | `next.config.mjs`, new `app/sw.ts`, `components/pwa/`, CSP check | §3.1 |
+| **M7** Settings on phones | `/settings` as a list on phones, back arrows, Usage layout | `app/(app)/settings/`, `components/settings/` | W9 |
+| | *M5 and M6 both add to the app shell and M5 to the manifest's icons: M5 merges first.* | | |
+| **Wave 3** | | | |
+| **M8** Top bar, composer, answer card | Language off the phone top bar, one-row composer, inline avatar, one-row actions, collapsible onboarding checklist | `topbar.tsx`, composer, response card, onboarding checklist | W2, W3, W5, W11 |
+| **M9** Bottom sheets and Back | Dialogs as bottom sheets on phones (Share, username, upgrade, confirmations, model picker, attachments); Back closes sheets, the drawer and columns before leaving the page | `components/ui/dialog*`, `ShareAndPeopleDialog`, drawer | W7, W13 |
+| | *M8 and M9 both touch the model picker: M8 merges first.* | | |
+| **Wave 4** | | | |
+| **M10** Touch selection | Docked Comment/Ask bar above the composer while text is selected, Ask in a bottom sheet (M9's), quick fixes and hovercards by tap | selection toolbar, `lib/annotations/` | W6, §3.2 |
+| **M11** Read-aloud and keyboard | Player at the bottom on phones, Media Session controls, composer above the keyboard (`visualViewport`), `overscroll-behavior` | `read-aloud-dock.tsx`, composer position | §3.2 |
+| | *Both place something just above the composer: M10 merges first.* | | |
+| **Wave 5** | | | |
+| **M12** Performance: app shell | Dialogs, palette, player, panels loaded on first use; first data sent with the page (`HydrationBoundary`); skeletons at their final size | app shell, `app/(app)/**/page.tsx`, query prefetch | §2.1, §2.3, §2.4 |
+| **M13** Performance: marketing and help | Server components for help, legal, marketing header/footer, auth wrapper; fonts; `optimizePackageImports` | `app/(marketing)/`, `components/help/`, `next.config.mjs` | §2.2, §2.5, §2.6 |
+| **M14** Phone journeys and device pass | `mobile` e2e journeys for the new behaviour (sheets, Back, keyboard, rename, installed start), Lighthouse Mobile targets turned into failures, the real-device checklist (§4) | `e2e/`, `scripts/lighthouse.mjs` | §4 |
+| | *M14 runs last in the wave (it tests what M12/M13 change).* | | |
+| **Wave 6** | | | |
+| **M15** Push notifications | §3.3; owner sets the VAPID keys in Vercel first | service worker (push handler module), `server/notifications/`, Settings → Notifications, schema | §3.3 |
+| **M16** Share target | §3.3 | `app/manifest.ts`, service worker (share module), new share-in route | §3.3 |
+| **M17** Offline reading | §3.3, after the owner's privacy answers (N, opt-in, encryption) | IndexedDB store in `lib/offline/`, sign-out cleanup | §3.3 |
+| | *All three add a module to the service worker: keep one file per feature (`app/sw/*.ts`) and merge in the order M15, M16, M17.* | | |
