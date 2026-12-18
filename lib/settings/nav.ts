@@ -22,7 +22,24 @@ export const SETTINGS_PAGES = [
 
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
+/** Where `/settings` sends a wide screen (phones get the list of pages there). */
 export const SETTINGS_HOME = "/settings/profile";
+
+/** The list of every Settings page (phones, M7). */
+export const SETTINGS_INDEX = "/settings";
+
+/**
+ * Mobile step M7: on phones `/settings` lists the pages in these groups, like
+ * a phone's own settings. Every page is in exactly one group, in nav order
+ * (a test checks both).
+ */
+export const SETTINGS_GROUPS = [
+  { key: "account", pages: ["profile", "security", "sessions"] },
+  { key: "preferences", pages: ["language", "appearance", "voice", "notifications"] },
+  { key: "plan", pages: ["usage", "billing"] },
+  { key: "data", pages: ["data", "deleted"] },
+  { key: "help", pages: ["support"] },
+] as const satisfies readonly { key: string; pages: readonly SettingsPage[] }[];
 
 export function settingsHref(page: SettingsPage): string {
   return `/settings/${page}`;

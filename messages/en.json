@@ -367,7 +367,15 @@
       "support": "Support",
       "usage": "Usage",
       "voice": "Voice",
-      "deleted": "Deleted & archived"
+      "deleted": "Deleted & archived",
+      "backToList": "All settings",
+      "groups": {
+        "account": "Account",
+        "preferences": "Preferences",
+        "plan": "Plan & usage",
+        "data": "Data",
+        "help": "Help"
+      }
     },
     "errors": {
       "pageTitle": "This page couldn't load",
