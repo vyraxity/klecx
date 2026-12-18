@@ -1146,6 +1146,8 @@
     "greetingDefault": "Bienvenue sur Klecx, {name}",
     "composerPlaceholder": "Que souhaitez-vous explorer, rédiger ou concevoir aujourd'hui ?",
     "composerImagePlaceholder": "Décrivez l'image ou le concept visuel à créer...",
+    "composerPlaceholderShort": "Posez votre question…",
+    "composerImagePlaceholderShort": "Décrivez une image…",
     "continueWhereYouLeftOff": "Reprenez là où vous en étiez",
     "starterLibrary": "Bibliothèque de modèles",
     "starterLibrarySubtitle": "Sélectionnez un modèle éprouvé pour démarrer votre session.",
@@ -2634,14 +2636,17 @@
   "Models": {
     "text-economy": {
       "name": "Rapide et Efficace",
+      "shortName": "Rapide",
       "description": "Réponses rapides pour les questions courantes, le brainstorming et les résumés."
     },
     "text-standard": {
       "name": "Raisonnement Standard",
+      "shortName": "Standard",
       "description": "Réflexion approfondie et raisonnement complexe pour la recherche et le code."
     },
     "image-standard": {
       "name": "Studio d'Images",
+      "shortName": "Image",
       "description": "Génération d'images haute résolution à partir de descriptions en langage naturel."
     },
     "audio-transcribe": {

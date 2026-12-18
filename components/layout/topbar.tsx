@@ -372,7 +372,9 @@ export function Topbar({
 
         {currentUserId && <NotificationBell />}
 
-        <LocaleSwitcher compact saveToAccount />
+        {/* Phones (M8): the title gets the room; the language is in the
+            account menu (sidebar drawer) and Settings → Language & AI. */}
+        <LocaleSwitcher compact saveToAccount className="max-md:hidden" />
 
         {activeWorkspace && (
           <DropdownMenu>

@@ -63,6 +63,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useIsPhoneLayout } from "@/lib/layout/phone-layout";
 
 const MAX_PROMPT_LENGTH = 20_000;
 const COUNTER_THRESHOLD = 18_000; // 90% of max
@@ -140,6 +141,7 @@ export function Composer({
 }: ComposerProps) {
   const t = useTranslations("Chat");
   const tHome = useTranslations("Home");
+  const isPhone = useIsPhoneLayout();
   const tDocs = useTranslations("Documents");
   const tGates = useTranslations("Gates");
   const tModels = useTranslations("Models");
@@ -223,10 +225,16 @@ export function Composer({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const minH = size === "large" ? 64 : 44;
+    // The CSS minimum (one line on phones, M8); the fallback is the old one.
+    const minH =
+      Number.parseFloat(window.getComputedStyle(el).minHeight) ||
+      (size === "large" ? 64 : 44);
     // max 40vh
     const maxViewportH = typeof window !== "undefined" ? window.innerHeight * 0.4 : 300;
-    const nextH = Math.min(Math.max(el.scrollHeight, minH), maxViewportH);
+    // An empty box is one line: Chromium counts a wrapped placeholder in
+    // scrollHeight, which made the box three lines tall on phones (M8).
+    const contentH = el.value ? el.scrollHeight : 0;
+    const nextH = Math.min(Math.max(contentH, minH), maxViewportH);
     el.style.height = `${nextH}px`;
   }, [size]);
 
@@ -813,10 +821,11 @@ export function Composer({
   };
 
   const isLarge = size === "large";
+  // Phones get a short placeholder that fits on the box's one line (M8).
   const defaultPlaceholder =
     mode === "image"
-      ? tHome("composerImagePlaceholder")
-      : tHome("composerPlaceholder");
+      ? tHome(isPhone ? "composerImagePlaceholderShort" : "composerImagePlaceholder")
+      : tHome(isPhone ? "composerPlaceholderShort" : "composerPlaceholder");
 
   const showCharCounter = prompt.length >= COUNTER_THRESHOLD;
 
@@ -1195,16 +1204,21 @@ export function Composer({
         placeholder={placeholder || defaultPlaceholder}
         className={cn(
           "w-full resize-none bg-transparent text-fg placeholder:text-subtle focus:outline-none leading-relaxed",
+          // Phones: one line to start with, growing as the text does (M8).
           isLarge
-            ? "text-sm sm:text-base min-h-[64px]"
+            ? "text-sm sm:text-base min-h-[44px] md:min-h-[64px]"
             : "text-xs sm:text-sm min-h-[44px]",
         )}
       />
 
       {/* Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 mt-1">
+      {/* Phones (M8): one row, nothing wraps; labels become icons. */}
+      <div
+        data-testid="composer-controls"
+        className="flex flex-nowrap md:flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 mt-1"
+      >
         {/* Left Action Group: Mode + Attach + Voice + Model + Queue */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-nowrap md:flex-wrap items-center gap-1 md:gap-1.5">
           {/* Mode Switch (Text / Image), hidden while image generation is off */}
           {imagesOn && (
           <div className="flex items-center gap-0.5 rounded-xl bg-surface-2 p-0.5">
@@ -1220,7 +1234,7 @@ export function Composer({
               )}
             >
               <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>{t("modeText")}</span>
+              <span className="max-md:sr-only">{t("modeText")}</span>
             </button>
             <Gated reason={imageGateReason}>
               <button
@@ -1240,7 +1254,7 @@ export function Composer({
                 )}
               >
                 <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>{t("modeImage")}</span>
+                <span className="max-md:sr-only">{t("modeImage")}</span>
               </button>
             </Gated>
           </div>
@@ -1308,7 +1322,7 @@ export function Composer({
                   aria-label={t("attachFile")}
                   disabled={isAddingDocument}
                   data-testid="composer-attach-btn"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:text-fg hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted hover:text-fg hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isAddingDocument ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1370,12 +1384,16 @@ export function Composer({
               <button
                 type="button"
                 data-testid="composer-model-trigger"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium bg-surface-2 text-fg hover:bg-surface-3 transition-colors cursor-pointer border border-border/50"
+                // Phones show the short name only: the accessible name keeps the
+                // full name and the credits (also listed in the menu).
+                aria-label={`${activeModel.name} ${formatCreditHint(activeModel.creditHint)}`}
+                className="inline-flex min-w-0 shrink items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium bg-surface-2 text-fg hover:bg-surface-3 transition-colors cursor-pointer border border-border/50"
               >
-                <Sparkles className="h-3 w-3 text-accent" />
-                <span className="max-w-[110px] truncate">{activeModel.name}</span>
-                <span className="text-[10px] text-muted">{formatCreditHint(activeModel.creditHint)}</span>
-                <ChevronDown className="h-3 w-3 text-muted" />
+                <Sparkles className="h-3 w-3 shrink-0 text-accent" />
+                <span className="max-w-[110px] truncate max-md:hidden">{activeModel.name}</span>
+                <span className="truncate md:hidden" data-testid="composer-model-short">{activeModel.shortName}</span>
+                <span className="text-[10px] text-muted max-md:hidden">{formatCreditHint(activeModel.creditHint)}</span>
+                <ChevronDown className="h-3 w-3 shrink-0 text-muted" />
               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-56 p-1.5 space-y-1">
@@ -1417,7 +1435,7 @@ export function Composer({
         </div>
 
         {/* Right Action Group: Counter + Submit/Stop */}
-        <div className="flex items-center gap-2 ms-auto">
+        <div className="flex shrink-0 items-center gap-2 ms-auto">
           {showCharCounter && (
             <span
               id="composer-char-count"

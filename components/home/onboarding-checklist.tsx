@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, CheckCircle2, ChevronRight, Circle, Sparkles, X } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/lib/stores/ui";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,10 @@ export function OnboardingChecklist({
   const tHome = useTranslations("Home");
   const onboardingDismissed = useUiStore((s) => s.onboardingDismissed);
   const setOnboardingDismissed = useUiStore((s) => s.setOnboardingDismissed);
+  // Phones (M8): one line ("2 of 4 done ⌄") until opened; wide screens always
+  // show everything (CSS only, so the server's HTML is right on both).
+  const [expanded, setExpanded] = React.useState(false);
+  const detailsId = React.useId();
 
   const steps = React.useMemo(() => [
     {
@@ -98,19 +102,38 @@ export function OnboardingChecklist({
   const progressPercent = Math.round((completedCount / totalCount) * 100);
 
   return (
-    <section className="w-full rounded-2xl border border-accent/20 bg-accent-soft/20 p-4 sm:p-5 relative shadow-xs">
-      <div className="flex items-start justify-between gap-4 mb-3">
-        <div className="flex items-center gap-2">
+    <section
+      data-testid="onboarding-checklist"
+      className="w-full rounded-2xl border border-accent/20 bg-accent-soft/20 p-3 md:p-5 relative shadow-xs"
+    >
+      <div className={cn("flex items-start justify-between gap-4 md:mb-3", expanded && "mb-3")}>
+        <div className="flex min-w-0 items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-accent text-accent-fg flex items-center justify-center shrink-0">
             <Sparkles className="h-4 w-4" strokeWidth={1.5} />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-bold text-fg">
               {tHome("onboardingTitle")}
             </h2>
-            <p className="text-xs text-muted">
+            <p className={cn("text-xs text-muted", !expanded && "max-md:hidden")}>
               {tHome("onboardingSubtitle")}
             </p>
+            {/* Phones: the progress as a toggle that opens the list. */}
+            <button
+              type="button"
+              data-testid="onboarding-toggle"
+              aria-expanded={expanded}
+              aria-controls={detailsId}
+              onClick={() => setExpanded((v) => !v)}
+              className="md:hidden -ms-1 mt-0.5 inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <span>{tHome("completedOf", { completed: completedCount, total: totalCount })}</span>
+              <ChevronDown
+                className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </div>
 
@@ -134,6 +157,11 @@ export function OnboardingChecklist({
         </Button>
       </div>
 
+      <div
+        id={detailsId}
+        data-testid="onboarding-details"
+        className={cn(!expanded && "max-md:hidden")}
+      >
       {/* Progress Bar */}
       <div className="space-y-1.5 mb-4">
         <div className="flex items-center justify-between text-xs font-medium text-muted">
@@ -181,6 +209,7 @@ export function OnboardingChecklist({
             {step.action && <div className="shrink-0 ms-2">{step.action}</div>}
           </div>
         ))}
+      </div>
       </div>
     </section>
   );
