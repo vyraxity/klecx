@@ -393,6 +393,7 @@ describe("Step 10.1 — static rules", () => {
       "app/api/v1/s/[token]/route.ts", // public share links, own rate limit
       "app/.well-known/security.txt/route.ts",
       "app/sentry-tunnel/route.ts", // Step 10.2: Sentry's relay (accepts only our DSN, forwards no cookies)
+      "app/serwist/[path]/route.ts", // Mobile Step M6: the service worker script, prerendered at build time (static file)
     ]);
     const handlers = [...walk("app")].filter((f) => f.endsWith("route.ts"));
     for (const f of handlers) {

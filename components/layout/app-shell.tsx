@@ -49,6 +49,7 @@ import { ClaimUsernameDialog } from "@/components/user/claim-username-dialog";
 import { ClaimUsernameBanner } from "@/components/user/claim-username-banner";
 import { AiPausedBanner } from "@/components/layout/ai-paused-banner";
 import { UpgradeDialogHost } from "@/components/billing/upgrade-dialog";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { ReadAloudDock } from "@/components/speech/read-aloud-dock";
 import { MAIN_CONTENT_ID, SkipLink } from "./skip-link";
 import { topbarPage } from "@/lib/layout/topbar-page";
@@ -674,6 +675,8 @@ export function AppShell({
 
       {/* Command Palette (Ctrl/⌘ + K) */}
       <UpgradeDialogHost userId={user.id} />
+      {/* Mobile Step M6: "Install Klecx" after an answer (never on the first visit). */}
+      <InstallPrompt />
       <CommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}

@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { WifiOff, Home } from "lucide-react";
+import { WifiOff, Home, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Logo from "@/components/logo/Logo";
@@ -44,7 +44,17 @@ export default async function OfflinePage() {
           className="border-border/80 bg-surface/90 shadow-sm p-8 sm:p-10"
           action={
             <div className="flex items-center gap-3 mt-4">
+              {/* Mobile Step M6: the service worker shows this page in place of
+                  one that couldn't load, at that page's address, so a plain
+                  link to "" loads it again (works without JavaScript). */}
+              <Button asChild size="sm" className="rounded-xl inline-flex items-center gap-2">
+                <a href="">
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>{t("offline.tryAgain")}</span>
+                </a>
+              </Button>
               <Button
+                variant="outline"
                 asChild
                 size="sm"
                 className="rounded-xl inline-flex items-center gap-2"

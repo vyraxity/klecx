@@ -2205,7 +2205,8 @@
       "types": {
         "cookie": "Cookie",
         "localStorage": "Almacenamiento local",
-        "sessionStorage": "Almacenamiento de sesión"
+        "sessionStorage": "Almacenamiento de sesión",
+        "cacheStorage": "Caché del navegador"
       },
       "categories": {
         "essential": "Esencial",
@@ -2215,7 +2216,8 @@
         "sessionRolling": "30 días, renovados mientras usas Klecx",
         "oneYear": "1 año",
         "untilCleared": "Hasta que lo borres",
-        "tab": "Hasta que cierres la pestaña"
+        "tab": "Hasta que cierres la pestaña",
+        "untilNewVersion": "Hasta la próxima versión de Klecx; los archivos del programa se eliminan al cerrar sesión"
       },
       "purposes": {
         "session": "Mantiene tu sesión iniciada.",
@@ -2230,7 +2232,9 @@
         "usernamePrompt": "Evita mostrar dos veces en una misma visita el aviso del nombre de usuario.",
         "cookieNotice": "Recuerda que ya viste el aviso de cookies.",
         "localeSuggestion": "Recuerda tu respuesta a la sugerencia de cambiar al idioma de tu país, para no volver a mostrarla.",
-        "signedInHint": "Indica a nuestras páginas públicas que has iniciado sesión, para que muestren un botón a tus espacios de trabajo. No contiene información de tu cuenta."
+        "signedInHint": "Indica a nuestras páginas públicas que has iniciado sesión, para que muestren un botón a tus espacios de trabajo. No contiene información de tu cuenta.",
+        "appFiles": "Los propios archivos del programa de Klecx, sus iconos y la página sin conexión, guardados en este dispositivo para que Klecx se abra más rápido y pueda avisarte cuando no tienes conexión. Aquí no se guarda nada de tu cuenta.",
+        "installOffer": "Recuerda cuántas visitas has hecho y si ya respondiste a la oferta de instalar Klecx, para mostrarla como mucho una vez y nunca en tu primera visita."
       }
     }
   },
@@ -2409,7 +2413,8 @@
       "message": "Actualmente estás sin conexión. Verifica tu conexión a internet.",
       "reconnecting": "Reconectando...",
       "retryButton": "Reintentar conexión",
-      "dismiss": "Descartar"
+      "dismiss": "Descartar",
+      "tryAgain": "Reintentar"
     },
     "api": {
       "generic": "Ocurrió un error inesperado. Por favor, inténtelo de nuevo.",
@@ -4030,5 +4035,16 @@
   "FeaturePause": {
     "aiTitle": "La IA está en pausa por un momento.",
     "aiText": "Las nuevas respuestas, preguntas, revisiones y la entrada de voz no están disponibles por ahora. Puedes seguir leyendo, comentando y descargando."
+  },
+  "Pwa": {
+    "updateReady": "Hay una nueva versión de Klecx.",
+    "reload": "Recargar",
+    "installTitle": "Instalar Klecx",
+    "installBody": "Abre Klecx desde tu pantalla de inicio o tu escritorio, en su propia ventana.",
+    "install": "Instalar",
+    "notNow": "Ahora no",
+    "iosTitle": "Añade Klecx a tu pantalla de inicio",
+    "iosBody": "Toca Compartir y luego Añadir a pantalla de inicio para abrir Klecx como una app.",
+    "gotIt": "Entendido"
   }
 }

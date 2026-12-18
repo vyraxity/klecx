@@ -5,6 +5,10 @@ const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Mobile Step M6: Serwist bundles the service worker with esbuild while
+  // prerendering app/serwist/[path]/route.ts; keep esbuild out of the server
+  // bundle (what @serwist/turbopack's withSerwist() adds).
+  serverExternalPackages: ["esbuild", "esbuild-wasm"],
   images: {
     remotePatterns: [
       {
@@ -74,6 +78,19 @@ const nextConfig = {
           },
           // The Content-Security-Policy is set per request in proxy.ts (it
           // carries a nonce): lib/security/csp.ts (Step 10.1).
+        ],
+      },
+      // Mobile Step M6: the service worker (app/serwist/[path]/route.ts).
+      // Always revalidated, so a deploy reaches phones; it may only fetch
+      // from Klecx itself.
+      {
+        source: "/serwist/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'self'; script-src 'self'",
+          },
         ],
       },
       {

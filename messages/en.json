@@ -2205,7 +2205,8 @@
       "types": {
         "cookie": "Cookie",
         "localStorage": "Local storage",
-        "sessionStorage": "Session storage"
+        "sessionStorage": "Session storage",
+        "cacheStorage": "Browser cache"
       },
       "categories": {
         "essential": "Essential",
@@ -2215,7 +2216,8 @@
         "sessionRolling": "30 days, renewed while you use Klecx",
         "oneYear": "1 year",
         "untilCleared": "Until you clear it",
-        "tab": "Until you close the tab"
+        "tab": "Until you close the tab",
+        "untilNewVersion": "Until the next version of Klecx; build files are removed when you sign out"
       },
       "purposes": {
         "session": "Keeps you signed in.",
@@ -2230,7 +2232,9 @@
         "usernamePrompt": "Avoids showing the username prompt twice in one visit.",
         "cookieNotice": "Remembers that you have seen the cookie notice.",
         "localeSuggestion": "Remembers your answer to the suggestion to switch to your country's language, so it isn't shown again.",
-        "signedInHint": "Tells our public pages that you're signed in, so they show a button to your workspaces. It holds no account information."
+        "signedInHint": "Tells our public pages that you're signed in, so they show a button to your workspaces. It holds no account information.",
+        "appFiles": "Klecx's own program files, icons and the offline page, kept on this device so Klecx starts faster and can tell you when you're offline. Nothing from your account is stored here.",
+        "installOffer": "Remembers how many visits you've made and whether you've answered the offer to install Klecx, so it's shown at most once and never on your first visit."
       }
     }
   },
@@ -2409,7 +2413,8 @@
       "message": "You are currently offline. Check your internet connection.",
       "reconnecting": "Reconnecting...",
       "retryButton": "Retry connection",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "tryAgain": "Try again"
     },
     "api": {
       "generic": "An unexpected error occurred. Please try again.",
@@ -4030,5 +4035,16 @@
   "FeaturePause": {
     "aiTitle": "AI is paused for a moment.",
     "aiText": "New answers, Asks, reviews and voice input are unavailable for now. You can still read, comment and download."
+  },
+  "Pwa": {
+    "updateReady": "A new version of Klecx is available.",
+    "reload": "Reload",
+    "installTitle": "Install Klecx",
+    "installBody": "Open Klecx from your home screen or desktop, in its own window.",
+    "install": "Install",
+    "notNow": "Not now",
+    "iosTitle": "Add Klecx to your Home Screen",
+    "iosBody": "Tap Share, then Add to Home Screen, to open Klecx like an app.",
+    "gotIt": "Got it"
   }
 }
