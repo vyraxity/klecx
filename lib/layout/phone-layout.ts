@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 /**
  * The phone layout: below Tailwind's `md` breakpoint (48rem), where the side
  * drawer replaces the sidebar. Some actions behave differently there, e.g.
@@ -11,7 +13,7 @@ export function isPhoneLayout(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
-  return window.matchMedia(PHONE_LAYOUT_QUERY).matches;
+  return Boolean(window.matchMedia(PHONE_LAYOUT_QUERY)?.matches);
 }
 
 /**
@@ -26,4 +28,30 @@ export function focusAndSelect(
   event.preventDefault();
   input.focus();
   input.select();
+}
+
+function subscribePhoneLayout(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => undefined;
+  }
+  const query = window.matchMedia(PHONE_LAYOUT_QUERY);
+  // Old Safari (< 14) only has addListener.
+  if (typeof query?.addEventListener === "function") {
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }
+  if (typeof query?.addListener === "function") {
+    query.addListener(onChange);
+    return () => query.removeListener(onChange);
+  }
+  return () => undefined;
+}
+
+/**
+ * For what CSS can't switch, such as a placeholder's text (M8). `false` on the
+ * server and during hydration (the wide layout), then the real answer, kept
+ * up to date when the window is resized or the phone turns.
+ */
+export function useIsPhoneLayout(): boolean {
+  return useSyncExternalStore(subscribePhoneLayout, isPhoneLayout, () => false);
 }

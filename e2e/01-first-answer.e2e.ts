@@ -43,7 +43,14 @@ test("register, verify, claim a username, get an answer, regenerate, edit, switc
   await expect(versions).toHaveAccessibleName("Version 2 of 2");
 
   // Edit: the edit is saved separately, the AI original is kept.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // On phones (M8) Edit is in the card's ⋯ menu.
+  const editButton = page.getByRole("button", { name: "Edit", exact: true });
+  if (await editButton.isVisible()) {
+    await editButton.click();
+  } else {
+    await page.getByRole("button", { name: "More options" }).last().click();
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  }
   const editor = page.getByRole("textbox", { name: "Edit response content..." });
   await editor.fill("My own edited answer about photosynthesis.");
   await page.getByRole("button", { name: "Save as edit" }).click();

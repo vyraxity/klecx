@@ -240,6 +240,8 @@ export function formatModelCreditHint(entry: ModelCatalogEntry, t: ModelsTransla
 export interface ClientModelOption {
   key: ModelKey;
   name: string;
+  /** One word for the composer's model chip on phones (M8). */
+  shortName: string;
   description: string;
   kind: "TEXT" | "IMAGE";
   tier: "ECONOMY" | "STANDARD";
@@ -262,6 +264,7 @@ export function getClientModels(
     .map((m) => ({
       key: m.key,
       name: tModels(`${m.key}.name`),
+      shortName: tModels(`${m.key}.shortName`),
       description: tModels(`${m.key}.description`),
       kind: m.kind,
       tier: m.tier,

@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   Coins,
+  Globe,
   FolderInput,
   FolderKanban,
   HelpCircle,
@@ -44,6 +45,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -62,6 +65,8 @@ import { ShareAndPeopleDialog } from "@/components/workspace/ShareAndPeopleDialo
 import Logo from "@/components/logo/Logo";
 import AppName from "@/components/logo/AppName";
 import { DELETED_PAGE_HREF } from "@/lib/settings/deleted-tabs";
+import { useLocaleChange } from "@/components/layout/locale-switcher";
+import { localeNames, locales, type Locale } from "@/i18n/config";
 import type {
   AppShellUser,
   SidebarProjectItem,
@@ -134,6 +139,12 @@ export function Sidebar({
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const { setTheme } = useTheme();
+  const tCommon = useTranslations("Common");
+  const {
+    currentLocale,
+    changeLocale,
+    isPending: isLocalePending,
+  } = useLocaleChange(true);
 
   const [projectsSectionOpen, setProjectsSectionOpen] = React.useState(true);
   const [expandedProjectIds, setExpandedProjectIds] = React.useState<
@@ -858,6 +869,32 @@ export function Sidebar({
                     <Laptop className="h-4 w-4" strokeWidth={1.5} />
                     <span>{t("themeSystem")}</span>
                   </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+
+              {/* M8: the top bar's language select is hidden on phones; the
+                  account menu offers the same choice everywhere. */}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger data-testid="account-menu-language">
+                  <Globe className="h-4 w-4" strokeWidth={1.5} />
+                  <span>{tCommon("language")}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={currentLocale}
+                    onValueChange={(value) => changeLocale(value as Locale)}
+                  >
+                    {locales.map((loc) => (
+                      <DropdownMenuRadioItem
+                        key={loc}
+                        value={loc}
+                        disabled={isLocalePending}
+                        lang={loc}
+                      >
+                        {localeNames[loc]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
 

@@ -1146,6 +1146,8 @@
     "greetingDefault": "Welcome to Klecx, {name}",
     "composerPlaceholder": "What would you like to explore, draft, or build today?",
     "composerImagePlaceholder": "Describe the image or visual concept you want to create...",
+    "composerPlaceholderShort": "Ask anything…",
+    "composerImagePlaceholderShort": "Describe an image…",
     "continueWhereYouLeftOff": "Continue where you left off",
     "starterLibrary": "Starter Library",
     "starterLibrarySubtitle": "Choose a curated prompt template to jumpstart your session.",
@@ -2634,14 +2636,17 @@
   "Models": {
     "text-economy": {
       "name": "Fast & Efficient",
+      "shortName": "Fast",
       "description": "Quick responses for everyday questions, brainstorming, and summaries."
     },
     "text-standard": {
       "name": "Standard Reasoning",
+      "shortName": "Standard",
       "description": "Deep thinking and multi-step reasoning for complex research and code."
     },
     "image-standard": {
       "name": "Image Studio",
+      "shortName": "Image",
       "description": "High-resolution AI image synthesis from natural language descriptions."
     },
     "audio-transcribe": {

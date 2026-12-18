@@ -16,17 +16,17 @@ export interface LocaleSwitcherProps {
   saveToAccount?: boolean;
 }
 
-export const LocaleSwitcher: React.FC<LocaleSwitcherProps> = ({
-  compact = false,
-  className = "",
-  saveToAccount = false,
-}) => {
-  const t = useTranslations("Common");
+/**
+ * Switches the interface language: the cookie for this device and, signed in,
+ * the account's `uiLocale`. Shared by the language select and the account
+ * menu's Language items (phones have no select in the top bar, M8).
+ */
+export function useLocaleChange(saveToAccount = false) {
   const currentLocale = useLocale() as Locale;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const handleLocaleChange = (newLocale: Locale) => {
+  const changeLocale = (newLocale: Locale) => {
     if (newLocale === currentLocale) return;
     document.cookie = `${LOCALE_COOKIE}=${newLocale}; path=/; max-age=31536000; SameSite=Lax`;
     startTransition(async () => {
@@ -41,6 +41,18 @@ export const LocaleSwitcher: React.FC<LocaleSwitcherProps> = ({
       router.refresh();
     });
   };
+
+  return { currentLocale, changeLocale, isPending };
+}
+
+export const LocaleSwitcher: React.FC<LocaleSwitcherProps> = ({
+  compact = false,
+  className = "",
+  saveToAccount = false,
+}) => {
+  const t = useTranslations("Common");
+  const { currentLocale, changeLocale: handleLocaleChange, isPending } =
+    useLocaleChange(saveToAccount);
 
   return (
     <div
