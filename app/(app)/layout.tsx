@@ -13,6 +13,7 @@ import { getShellIdentity } from "@/server/services/user-profile";
 import { getUserPreferences } from "@/server/services/user-preferences";
 import { parseSidebarCookie, SIDEBAR_COOKIE_NAME } from "@/lib/stores/ui";
 import { AppShell } from "@/components/layout/app-shell";
+import { AppSplash } from "@/components/pwa/app-splash";
 import type {
   AppShellUser,
   SidebarProjectItem,
@@ -110,13 +111,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AppShell
-      user={user}
-      initialSidebarCollapsed={initialSidebarCollapsed}
-      initialProjects={initialProjects}
-      initialWorkspaces={initialWorkspaces}
-    >
-      {children}
-    </AppShell>
+    <>
+      {/* Mobile Step M5: the installed app's logo screen (hidden in browser tabs). */}
+      <AppSplash />
+      <AppShell
+        user={user}
+        initialSidebarCollapsed={initialSidebarCollapsed}
+        initialProjects={initialProjects}
+        initialWorkspaces={initialWorkspaces}
+      >
+        {children}
+      </AppShell>
+    </>
   );
 }

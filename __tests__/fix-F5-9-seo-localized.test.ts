@@ -151,7 +151,14 @@ describe("Step F5.9 — SEO files localized", () => {
       expect(m.theme_color).toBe(BRAND.accentDark);
       expect(m.background_color).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(m.lang).toBe("en");
-      expect(m.icons?.map((i) => i.src)).toEqual(["/icon/192", "/icon/512", "/apple-icon"]);
+      expect(m.icons?.map((i) => i.src)).toEqual([
+        "/icon/192",
+        "/icon/512",
+        "/apple-icon",
+        // Mobile Step M5: maskable icons for Android.
+        "/maskable-icon/192",
+        "/maskable-icon/512",
+      ]);
     });
 
     it("manifest.ts follows the request locale (fr)", async () => {

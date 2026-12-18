@@ -73,3 +73,18 @@ export const APP_ICON: MarkSvgOptions = {
   padding: 0.18,
   radius: 0.22,
 };
+
+/**
+ * Mobile Step M5: the maskable app icon (`purpose: "maskable"` in the
+ * manifest). Android crops it into a circle, squircle or rounded square, so
+ * the tile fills the whole image (no corners of its own) and the mark stays
+ * inside the safe zone, the centred circle of 80 % of the size: the mark's
+ * corners reach 47.75 % of the size from the centre, × (1 − 2 × 0.22) × √2
+ * ≈ 37.8 % < 40 %.
+ */
+export const MASKABLE_ICON: MarkSvgOptions = {
+  color: BRAND.accentDark,
+  background: BRAND.tileDark,
+  padding: 0.22,
+  radius: 0,
+};

@@ -42,7 +42,14 @@ describe("Step 4.2 — SEO and Security Headers", () => {
       expect(m.short_name).toBe("Klecx");
       expect(m.display).toBe("standalone");
       // The generated icons (app/icon.tsx, app/apple-icon.tsx), not static copies.
-      expect(m.icons?.map((i) => i.src)).toEqual(["/icon/192", "/icon/512", "/apple-icon"]);
+      expect(m.icons?.map((i) => i.src)).toEqual([
+        "/icon/192",
+        "/icon/512",
+        "/apple-icon",
+        // Mobile Step M5: maskable icons for Android.
+        "/maskable-icon/192",
+        "/maskable-icon/512",
+      ]);
     });
   });
 
