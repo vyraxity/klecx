@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/server/db/client";
 import { Errors } from "@/server/http/errors";
-import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
+import { adminAuditData, markAdminWriteUnchanged, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 import { ALERT_STALE_MS, alertHasCleared, runAlertChecks } from "@/server/monitoring/alerts";
 import type { Prisma } from "@/server/db/generated/client";
 
@@ -151,7 +151,10 @@ export async function acknowledgeAlert(caller: AdminCaller, alertId: string, inp
     const row = await tx.monitoringAlert.findUnique({ where: { id: alertId }, select: alertSelect });
     if (!row) throw Errors.notFound("Alert");
     if (alertHasCleared(row, now)) throw Errors.conflict("This alert has stopped firing", "alert_cleared");
-    if (row.acknowledgedAt) return { alert: alertView(row, now), changed: false };
+    if (row.acknowledgedAt) {
+      markAdminWriteUnchanged(admin);
+      return { alert: alertView(row, now), changed: false };
+    }
     // Conditional: a run of the checks that started a new incident meanwhile wins.
     const res = await tx.monitoringAlert.updateMany({
       where: { id: alertId, clearedAt: null, acknowledgedAt: null, firstSeenAt: row.firstSeenAt },

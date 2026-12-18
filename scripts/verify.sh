@@ -23,7 +23,10 @@ npm run lint
 npm run check:tokens
 npm run check:i18n
 npm run typecheck
-npm run test:coverage -- --ci
+ADMIN_AUDIT_DIR="$(mktemp -d)"
+ADMIN_AUDIT_RECORD_DIR="$ADMIN_AUDIT_DIR" npm run test:coverage -- --ci
+npm run check:admin-audit -- --from "$ADMIN_AUDIT_DIR"
+npm run test:load
 npm run build
 npm run check:audit
 

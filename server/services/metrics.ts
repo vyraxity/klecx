@@ -86,9 +86,12 @@ export async function computeMetrics(from: Date, to: Date) {
       },
     }),
     db.creditAccount.findMany({ select: { id: true, userId: true, allowancePlan: true } }),
-    db.creditLedger.findMany({
+    // Summed per account in the database (Backoffice Step 7.1: a 92-day range
+    // has one row per call otherwise).
+    db.creditLedger.groupBy({
+      by: ["accountId"],
       where: { createdAt: inRange, type: { in: ["RESERVE", "SETTLE", "RELEASE"] } },
-      select: { accountId: true, planDelta: true, topupDelta: true },
+      _sum: { planDelta: true, topupDelta: true },
     }),
     db.billingEvent.findMany({
       where: { receivedAt: { lt: to } },
@@ -170,7 +173,9 @@ export async function computeMetrics(from: Date, to: Date) {
 
   // --- Credits burned per plan (net of each call's reserve/settle/release) ----
   const creditsBurned: Bucket = {};
-  for (const l of ledger) add(creditsBurned, planOfAccount.get(l.accountId) ?? "UNKNOWN", -(l.planDelta + l.topupDelta));
+  for (const l of ledger) {
+    add(creditsBurned, planOfAccount.get(l.accountId) ?? "UNKNOWN", -((l._sum.planDelta ?? 0) + (l._sum.topupDelta ?? 0)));
+  }
 
   // --- Billing: revenue, refunds, disputes, webhook health --------------------
   const firstPaidTransaction = new Map<string, string>(); // userId → first paid transaction id (all time)
