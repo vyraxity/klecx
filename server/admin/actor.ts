@@ -39,7 +39,17 @@ export type AdminActor = {
     dailyLimit: number | null;
     approval?: { id: string; delta: number };
   };
+  /**
+   * Backoffice Step 7.1: set by `markAdminWriteUnchanged()` when a write
+   * changed nothing (e.g. the same ticket status again), so it needs no audit row.
+   */
+  writeUnchanged?: boolean;
 };
+
+/** Backoffice Step 7.1: this admin write changed nothing, so it writes no audit row. */
+export function markAdminWriteUnchanged(admin: AdminActor): void {
+  admin.writeUnchanged = true;
+}
 
 /**
  * What admin services accept. Kept as its own name so services read the same

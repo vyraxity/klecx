@@ -189,14 +189,16 @@ Support tickets are the one place the admin API answers with text people wrote: 
 
 ## Audit
 
-Admin actions write `audit_logs` with `actor_type = ADMIN`, `admin_id` and `admin_email` from the token, `target_id` = the person (or the feature key), and in `metadata` the `backofficeRequestId`, `reason` and `idempotencyKey`. `user_id` is null for backoffice staff; on the dev cookie path it is the Klecx admin account. Build the row with `adminAuditData()` (`server/admin/actor.ts`). Rows written before the migration by Klecx `ADMIN` accounts were marked `ADMIN` by the migration.
+Admin actions write `audit_logs` with `actor_type = ADMIN`, `admin_id` and `admin_email` from the token, `target_id` = the person (or the feature key), and in `metadata` the `backofficeRequestId`, `reason` and `idempotencyKey`. `user_id` is always null (backoffice staff have no Klecx account; the dev cookie path that set it was removed in Backoffice Step 7.2). Build the row with `adminAuditData()` (`server/admin/actor.ts`). Rows written before the migration by Klecx `ADMIN` accounts were marked `ADMIN` by the migration.
+
+**Every write is checked (Backoffice Step 7.1).** After a successful write through a token, `route()` looks for an `audit_logs` row of that admin with the token's `rid`, or with the request's idempotency key (a retried write answers the first result). In tests a missing row fails the request with 500; elsewhere it is logged (`admin write not audited`) and sent to Sentry. A write that changed nothing on purpose (the same ticket status again, an alert already acknowledged) calls `markAdminWriteUnchanged(admin)` instead of writing a row. `npm run check:admin-audit` (also in CI and `verify`) fails when a write route in `ADMIN_ROUTES` was never called successfully by a test.
 
 ## Adding an admin route
 
 1. Put the business rule in a service (or reuse one). It takes an `AdminCaller` and starts with `requireAdminPermission(caller, "<permission>")`, so it is safe however it is reached; it writes `adminAuditData(...)` for every change.
 2. The route: `route({ admin: "<permission>", body?, query?, response: <dto>, handler: ({ admin, … }) => service(admin, …) })`. The handler gets `admin`, never `actor`.
 3. Add the response allow-list to `lib/schemas/admin/responses.ts` (no content), and the route to `server/admin/routes.ts`.
-4. Tests: a service test, and the two Step 2.1 suites cover the token, permission and privacy checks automatically once the route is listed (add a sample body in `sample()` of `__tests__/step-bo-2-1-admin-api-auth.test.ts` if the route has one). If the route takes an id, add its row to the two-user suite.
+4. Tests: a service test that calls the route successfully through a token (that also checks its audit row, and `check:admin-audit` fails without one), and the two Step 2.1 suites cover the token, permission and privacy checks automatically once the route is listed (add a sample body in `sample()` of `__tests__/step-bo-2-1-admin-api-auth.test.ts` if the route has one). If the route takes an id, add its row to the two-user suite.
 5. Update `ADMIN_CONSOLE.md` (mark the entry as built in the Backoffice step).
 
 ## Keys

@@ -16,6 +16,7 @@ import { DELETED_USER_NAME, localizeDeletedUserNames } from "@/lib/users/deleted
 import type { AdminPermission } from "@/lib/admin/permissions";
 import type { AdminActor } from "@/server/admin/actor";
 import { verifyAdminToken } from "./admin-token";
+import { checkAdminWriteAudited } from "@/server/admin/audit-check";
 
 /** `admin:` value for a route any valid backoffice token may call (`GET /api/v1/admin/meta`). */
 export const ANY_ADMIN = "any" as const;
@@ -239,6 +240,12 @@ export function route<
       }
 
       const out = await opts.handler(ctx);
+
+      // Backoffice Step 7.1: a successful admin write must have written its
+      // audit row (A7 rule 5). Throws only in tests; logs and reports elsewhere.
+      if (admin && (!(out instanceof Response) || out.ok)) {
+        await checkAdminWriteAudited(admin, { method: req.method, path, pathname: req.nextUrl.pathname, requestId }, started);
+      }
 
       if (out instanceof Response) {
         out.headers.set("x-request-id", requestId);
