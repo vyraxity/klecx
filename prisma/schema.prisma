@@ -1248,6 +1248,16 @@ model MonitoringAlert {
   lastSeenAt  DateTime  @default(now()) @map("last_seen_at")
   lastSentAt  DateTime? @map("last_sent_at")
   occurrences Int       @default(1)
+  /// Backoffice Step 6.3: set when a run of the checks no longer finds the condition;
+  /// cleared (with the acknowledgement) when it fires again (a new incident).
+  clearedAt             DateTime? @map("cleared_at")
+  acknowledgedAt        DateTime? @map("acknowledged_at")
+  acknowledgedByAdminId String?   @map("acknowledged_by_admin_id")
+  ackNote               String?   @map("ack_note")
+  /// Not emailed until then (the condition is still recorded).
+  snoozedUntil          DateTime? @map("snoozed_until")
+  snoozedByAdminId      String?   @map("snoozed_by_admin_id")
+  snoozeReason          String?   @map("snooze_reason")
 
   @@index([lastSeenAt])
   @@map("monitoring_alerts")

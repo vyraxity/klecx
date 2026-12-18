@@ -143,6 +143,34 @@ export const adminAlertDto = z.object({
   occurrences: z.number(),
 });
 export const adminAlertListDto = z.array(adminAlertDto);
+
+/** Backoffice Step 6.3: the alerts inbox. */
+export const adminAlertItemDto = z.object({
+  id: z.string(),
+  key: z.string(),
+  kind: z.string(),
+  severity: z.string(),
+  values: alertValues,
+  state: z.enum(["open", "acknowledged", "snoozed", "cleared"]),
+  firstSeenAt: iso,
+  lastSeenAt: iso,
+  lastSentAt: iso.nullable(),
+  occurrences: z.number(),
+  clearedAt: iso.nullable(),
+  acknowledgedAt: iso.nullable(),
+  acknowledgedByAdminId: z.string().nullable(),
+  ackNote: z.string().nullable(),
+  snoozedUntil: iso.nullable(),
+  snoozedByAdminId: z.string().nullable(),
+  snoozeReason: z.string().nullable(),
+});
+export const adminAlertInboxDto = z.object({
+  items: z.array(adminAlertItemDto),
+  nextCursor: z.string().nullable(),
+  counts: z.object({ open: z.number(), acknowledged: z.number(), snoozed: z.number(), cleared: z.number() }),
+});
+export const adminAcknowledgeAlertDto = z.object({ alert: adminAlertItemDto, changed: z.boolean() });
+export const adminSnoozeAlertDto = z.object({ alert: adminAlertItemDto });
 export const adminAlertRunDto = z.object({
   checkedAt: iso,
   firing: z.array(z.object({ key: z.string(), kind: z.string(), severity: z.string(), values: alertValues })),

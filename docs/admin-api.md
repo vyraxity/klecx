@@ -102,11 +102,13 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `GET /api/v1/admin/features` | `features.read` | `listFeatureFlags()` |
 | `GET /api/v1/admin/features/history?key&limit&cursor` | `features.read` | `listFeatureFlagHistory()` (`FEATURE_PAUSED` / `FEATURE_RESUMED` history from `audit_logs`) |
 | `PUT /api/v1/admin/features/:key` `{ enabled, reason? }` | `features.manage` | `setFeatureFlag()` |
-| `GET /api/v1/admin/alerts?limit` | `alerts.read` | `listAlerts()` |
-| `POST /api/v1/admin/alerts/run` | `alerts.manage` | `runAlertChecks()` |
+| `GET /api/v1/admin/alerts?state&cursor&limit` | `alerts.read` | `listAdminAlerts()` (Backoffice Step 6.3: `state` = `open` (default) \| `acknowledged` \| `snoozed` \| `cleared`, last seen first, `counts` per state; `{ items, nextCursor, counts }`) |
+| `POST /api/v1/admin/alerts/run` | `alerts.manage` | `runAlertChecksAsAdmin()` (`runAlertChecks()`, audited `ADMIN_RUN_ALERT_CHECKS`) |
+| `POST /api/v1/admin/alerts/:id/acknowledge` `{ note }` | `alerts.manage` | `acknowledgeAlert()` (Backoffice Step 6.3: no more emails for this incident; 409 `alert_cleared` once it stopped firing, `changed: false` if already acknowledged; audited `ADMIN_ACKNOWLEDGE_ALERT`) |
+| `POST /api/v1/admin/alerts/:id/snooze` `{ hours ≤ 72, reason }` | `alerts.manage` | `snoozeAlert()` (Backoffice Step 6.3: not emailed until it ends, replaces an earlier snooze; audited `ADMIN_SNOOZE_ALERT`) |
 | `GET /api/v1/admin/metrics?from&to` | `metrics.read` | `getBusinessMetrics()` |
 | `GET /api/v1/admin/limit-hits?from&to&userId&kind&cursor&limit` | `metrics.read` | `listAdminLimitHits()` (Backoffice Step 6.2, `ADMIN_CONSOLE.md` §21: daily `usage_limit_hits` rows and top 20 accounts in `[from, to)`, ≤ 92 days, filtered by `userId` and/or `kind`; person name and unmasked email gated by `users.pii`) |
-| `POST /api/v1/admin/monitoring/test-error` | `alerts.manage` | throws on purpose (Sentry drill) |
+| `POST /api/v1/admin/monitoring/test-error` | `alerts.manage` | `throwTestError()`: audited `ADMIN_MONITORING_TEST_ERROR`, then throws on purpose (Sentry drill) |
 | `GET /api/v1/admin/costs/summary?from&to` | `costs.read` | `getAdminCostSummary()` (totals vs previous period, revenue/refunds/breakage, search free tier) |
 | `GET /api/v1/admin/costs/timeseries?from&to&groupBy` | `costs.read` | `getAdminCostTimeseries()` (`groupBy`: `none` \| `kind` \| `model` \| `plan`) |
 | `GET /api/v1/admin/costs/breakdown?from&to&by` | `costs.read` | `getAdminCostBreakdown()` (`by`: `kind` \| `model` \| `plan`; per-call, per-1k output tokens, margin %) |
@@ -146,6 +148,10 @@ Admins manage accounts and money, not content (guide A4). Every admin route decl
 - `GET /api/v1/admin/monitoring/thresholds` (`alerts.read`) and `PUT /api/v1/admin/monitoring/thresholds` (`alerts.manage`, audited `ADMIN_UPDATE_MONITORING_THRESHOLDS`): reads and updates editable alert thresholds stored one key per row in `monitoring_settings`, merged over the code defaults in `ALERT_THRESHOLDS`.
 - `GET /api/v1/admin/costs/budget` (`costs.read`) and `PUT /api/v1/admin/costs/budget` (`costs.manage`, audited `ADMIN_SET_AI_BUDGET`): reads and sets `monthlyAiBudgetMicroUsd` (integer micro-USD or `null` to clear) in `monitoring_settings`, so Finance staff (`costs.manage` without `alerts.manage`) can sync the AI provider monthly budget from Costs → Budgets.
 - `evaluateAlerts()` (`server/monitoring/alerts.ts`) reads thresholds from `monitoring_settings` and adds four cost rollup checks over `cost_daily` and `cost_daily_accounts`: `cost_daily_spike`, `account_cost_spike` (names the account id), `plan_margin_negative` (paid plans only), and `budget_exceeded`.
+
+## Alerts inbox (Backoffice Step 6.3)
+
+`monitoring_alerts` keeps one row per alert key. A run of the checks marks the alerts it no longer finds `cleared_at` (only those last seen in the 2 days before the run, `ALERT_STALE_MS`; an alert not seen for 2 days counts as cleared anyway). An alert that fires again after it cleared is a **new incident**: first seen, count and acknowledgement start again. **Acknowledged** (this incident): not emailed again. **Snoozed** (`snoozed_until`, ≤ 72 h, any state): not emailed until it ends; the condition is still recorded. States are computed at read time: snoozed, else cleared, else acknowledged or open. `values` leave Klecx flat (strings and numbers only: ids, counts, amounts).
 
 ## Subscriptions (Backoffice Step 5.1)
 
