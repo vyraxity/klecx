@@ -119,6 +119,8 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `GET /api/v1/admin/users/:id/usage/by-member?period` | `credits.read` | `getUsageByMember()` (user ids always; name and username only with `users.pii`) |
 | `POST /api/v1/admin/users/:id/credits/adjust` `{ delta, reason, category }` | `credits.adjust` | `adminAdjustCredits()` (Backoffice Step 5.2; see "Credit adjustments" below) |
 | `GET /api/v1/admin/usage/snapshot?from&to` | `costs.read` | `getAdminUsageSnapshot()` (daily storage bytes per kind, read-aloud cache totals, emails sent, active & paying accounts; `captured: false` with storage and paying counts `null` for a day first rolled up after it ended, since those are only read live) |
+| `GET /api/v1/admin/speech-cache?key&voice&model&cursor&limit` | `speech.manage` | `listAdminSpeechCache()` (Backoffice Step 6.5, `ADMIN_CONSOLE.md` §17: newest `lastUsedAt` first, 50 a page (≤ 100), filters by `key` exact/prefix, `voice` id or `"Voice N"` label, and `model`, plus live `totals` (`entries`, `bytes`, `seconds`); never any text) |
+| `DELETE /api/v1/admin/speech-cache/:key` | `speech.manage` | `deleteAdminSpeechCache()` (Backoffice Step 6.5: deletes the private MP3 from storage **first**, then the `speech_cache` row, so a storage failure leaves the row to retry and the next play regenerates it; token `reason` required; idempotent replay via `Idempotency-Key`; audited `ADMIN_DELETE_SPEECH_CACHE`) |
 
 ## Cost rollups and Creem revenue payload (Backoffice Step 3.2)
 

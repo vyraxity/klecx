@@ -244,3 +244,11 @@ export const adminBillingDriftsQuerySchema = z.object({
 /** Backoffice Step 5.5: `POST /api/v1/admin/billing-drifts/:id/dismiss`. */
 export const adminDismissBillingDriftSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
+/** Backoffice Step 6.5: `GET /api/v1/admin/speech-cache?key&voice&model&cursor&limit`. */
+export const adminSpeechCacheQuerySchema = z.object({
+  key: z.string().trim().min(1).max(128).optional(),
+  voice: z.string().trim().min(1).max(64).optional(),
+  model: z.string().trim().min(1).max(128).optional(),
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});

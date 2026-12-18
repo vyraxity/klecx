@@ -1133,3 +1133,33 @@ export const adminDismissBillingDriftDto = z.object({
   resolution: z.literal("dismissed"),
 });
 
+// ── Backoffice Step 6.5: read-aloud audio cache ────────────────────────────
+
+export const adminSpeechCacheItemDto = z.object({
+  key: z.string(),
+  voiceId: z.string(),
+  modelId: z.string(),
+  seconds: z.number(),
+  bytes: z.number().int(),
+  createdAt: iso,
+  lastUsedAt: iso,
+});
+
+export const adminSpeechCacheTotalsDto = z.object({
+  entries: z.number().int(),
+  bytes: z.number(),
+  seconds: z.number(),
+});
+
+/** `GET /api/v1/admin/speech-cache` (never any text). */
+export const adminSpeechCacheListDto = z.object({
+  items: z.array(adminSpeechCacheItemDto),
+  nextCursor: z.string().nullable(),
+  totals: adminSpeechCacheTotalsDto,
+});
+
+/** `DELETE /api/v1/admin/speech-cache/:key`. */
+export const adminDeleteSpeechCacheDto = z.object({
+  deleted: z.literal(true),
+  key: z.string(),
+});

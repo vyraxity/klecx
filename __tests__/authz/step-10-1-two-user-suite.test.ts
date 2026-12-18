@@ -268,6 +268,9 @@ const ROWS: Row[] = [
   { route: "admin/users/[id]/audit", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/users/[id]/sign-in-ips", method: "GET", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/usage/snapshot", method: "GET", expect: [403] },
+  // Backoffice Step 6.5: read-aloud audio cache.
+  { route: "admin/speech-cache", method: "GET", expect: [403] },
+  { route: "admin/speech-cache/[key]", method: "DELETE", params: () => ({ key: "0".repeat(64) }), expect: [403] },
 
   // Endpoints that take A's ids in the body or query instead of the path.
   { route: "shares", method: "POST", body: () => ({ workspaceId: ID.workspace, scope: "WORKSPACE" }) },
