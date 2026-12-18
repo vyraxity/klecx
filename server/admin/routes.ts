@@ -85,6 +85,9 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "PUT", path: "/api/v1/admin/features/:key", permission: "features.manage" },
   { method: "GET", path: "/api/v1/admin/alerts", permission: "alerts.read" },
   { method: "POST", path: "/api/v1/admin/alerts/run", permission: "alerts.manage" },
+  // Backoffice Step 6.3: acknowledge and snooze.
+  { method: "POST", path: "/api/v1/admin/alerts/:id/acknowledge", permission: "alerts.manage" },
+  { method: "POST", path: "/api/v1/admin/alerts/:id/snooze", permission: "alerts.manage" },
   { method: "GET", path: "/api/v1/admin/metrics", permission: "metrics.read" },
   { method: "POST", path: "/api/v1/admin/monitoring/test-error", permission: "alerts.manage" },
   // Backoffice Step 3.5: editable monitoring alert thresholds and AI monthly budget.
