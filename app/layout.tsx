@@ -27,6 +27,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { getSiteConfig } from "@/server/config/site";
 import { getLocaleDefinition, getAlternateOgLocales } from "@/i18n/locales";
+import { startupImages } from "@/lib/pwa/splash";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -65,6 +66,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const localeDef = getLocaleDefinition(locale);
   const t = await getTranslations("Metadata");
+  const tManifest = await getTranslations("Metadata.manifest");
   const site = getSiteConfig();
   const xHandle = site.social.x
     ? new URL(site.social.x).pathname.split("/").filter(Boolean)[0]
@@ -88,6 +90,19 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: [{ name: site.appName }],
     keywords,
     manifest: "/manifest.webmanifest",
+    // Mobile Step M5: the installed app on iPhone and iPad. `startupImage` = one
+    // launch screen per device, orientation and colour scheme (lib/pwa/splash.ts,
+    // drawn by app/splash/[id]); without them iOS shows a white screen at start.
+    // The title is the Home Screen name, as in the manifest.
+    appleWebApp: {
+      capable: true,
+      title: tManifest("shortName"),
+      statusBarStyle: "default",
+      startupImage: startupImages(),
+    },
+    // Next.js writes only the standard `mobile-web-app-capable`; older iOS
+    // versions look for the Apple name before they use the startup images.
+    other: { "apple-mobile-web-app-capable": "yes" },
     // Icons come from the file conventions: app/favicon.ico, app/icon.tsx and
     // app/apple-icon.tsx, all drawn from lib/brand/mark.ts (F5.10).
     openGraph: {

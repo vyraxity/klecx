@@ -296,3 +296,47 @@
     font-size: 16px;
   }
 }
+
+/*
+ * Mobile step M5: our logo screen (components/pwa/app-splash.tsx). Shown only
+ * in the installed app, so browser tabs never see it: it continues the system
+ * splash (iOS startup images from app/splash, Android's from the manifest)
+ * until the app shell has mounted and its first data has arrived. The
+ * component sets `data-state="hidden"`; without script the animation hides it
+ * after 2 s anyway (SPLASH_MAX_MS). Reduced motion shortens the fade to
+ * nothing (the rules above); the delay stays.
+ */
+.app-splash {
+  display: none;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+  .app-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg);
+    color: var(--accent);
+    transition:
+      opacity 180ms ease-out,
+      visibility 0s linear 180ms;
+    animation: app-splash-timeout 180ms ease-out 2s forwards;
+  }
+
+  .app-splash[data-state="hidden"] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@keyframes app-splash-timeout {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
