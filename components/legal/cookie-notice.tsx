@@ -51,33 +51,49 @@ export function CookieNotice() {
     setReopened(false);
   };
 
+  // Mobile step M1: on phones a single row (icon, short sentence linking the
+  // policy, Accept), so the notice no longer covers a fifth of the first
+  // screen; from `sm` up the full text, Close, Cookie policy and Accept.
   return (
     <div
       role="region"
       aria-label={t("label")}
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-[640px] sm:rounded-xl sm:border sm:pb-4"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-lg sm:inset-x-auto sm:bottom-[max(1rem,env(safe-area-inset-bottom,0px))] sm:left-[max(1rem,env(safe-area-inset-left,0px))] sm:max-w-[640px] sm:rounded-xl sm:border sm:p-4"
     >
-      <div className="flex items-start gap-3">
-        <Cookie className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-        <p className="flex-1 text-xs leading-relaxed text-fg-muted sm:text-sm">
-          {t("text", { appName })}
+      <div className="flex flex-wrap items-center gap-3 sm:items-start">
+        <Cookie className="h-4 w-4 shrink-0 text-accent sm:mt-0.5" aria-hidden />
+        <p className="min-w-0 flex-1 text-xs leading-snug text-fg-muted sm:text-sm sm:leading-relaxed">
+          <span className="sm:hidden" data-testid="cookie-notice-short">
+            {t.rich("textShort", {
+              appName,
+              link: (chunks) => (
+                <Link
+                  href="/cookies"
+                  className="text-fg underline underline-offset-2 hover:text-accent"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </span>
+          <span className="hidden sm:inline">{t("text", { appName })}</span>
         </p>
         <button
           type="button"
           onClick={accept}
           aria-label={t("close")}
-          className="-m-1 rounded-md p-1 text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="-m-1 hidden rounded-md p-1 text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:block"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
-      </div>
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/cookies">{t("policy")}</Link>
-        </Button>
-        <Button size="sm" onClick={accept}>
-          {t("accept")}
-        </Button>
+        <div className="flex shrink-0 items-center justify-end gap-2 sm:w-full">
+          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+            <Link href="/cookies">{t("policy")}</Link>
+          </Button>
+          <Button size="sm" onClick={accept}>
+            {t("accept")}
+          </Button>
+        </div>
       </div>
     </div>
   );

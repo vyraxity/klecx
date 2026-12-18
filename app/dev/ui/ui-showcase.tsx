@@ -137,7 +137,7 @@ export function UiShowcase() {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-bg px-4 py-8 text-fg sm:px-8">
+      <div className="min-h-dvh-safe bg-bg px-4 py-8 text-fg sm:px-8">
         <div className="mx-auto max-w-5xl space-y-10">
           <PageHeader
             title="Klecx UI Primitives"

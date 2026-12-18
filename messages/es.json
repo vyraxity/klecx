@@ -3758,6 +3758,7 @@
   "CookieNotice": {
     "label": "Aviso de cookies",
     "text": "{appName} usa cookies esenciales para mantener tu sesión iniciada y recordar tus preferencias. No usamos cookies de publicidad ni de seguimiento.",
+    "textShort": "{appName} solo usa <link>cookies esenciales</link>.",
     "accept": "Aceptar",
     "policy": "Política de cookies",
     "close": "Cerrar el aviso de cookies"

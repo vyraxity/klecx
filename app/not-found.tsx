@@ -49,7 +49,7 @@ export default async function NotFoundPage() {
   ];
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-between bg-bg text-fg px-4 py-8">
+    <div className="min-h-dvh-safe w-full flex flex-col items-center justify-between bg-bg text-fg px-4 py-8">
       {/* Top Bar with Brand */}
       <header className="w-full max-w-4xl flex items-center justify-between pb-6">
         <Link href="/" className="flex items-center gap-2">

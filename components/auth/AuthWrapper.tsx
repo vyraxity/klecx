@@ -10,7 +10,7 @@ import { getSiteConfig } from "@/server/config/site";
 const AuthWrapper = ({ children }: { children: ReactNode }) => {
   const site = getSiteConfig();
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between bg-bg relative overflow-hidden px-4 py-6">
+    <div className="min-h-dvh-safe w-full flex flex-col justify-between bg-bg relative overflow-hidden px-4 py-6">
       <CleanStaleAuthCookies />
       {/* Ambient Radial Accents */}
       <div

@@ -77,7 +77,7 @@ export default async function PublicSharePage({
   } catch (err) {
     if (err instanceof ApiError && err.status === 429) {
       return (
-        <div className="min-h-screen bg-bg text-fg flex flex-col items-center justify-center p-6">
+        <div className="min-h-dvh-safe bg-bg text-fg flex flex-col items-center justify-center p-6">
           <div className="max-w-md w-full rounded-2xl border border-border bg-surface p-6 text-center space-y-3">
             <h1 className="text-lg font-semibold text-fg">{t("tooManyRequestsTitle")}</h1>
             <p className="text-sm text-muted">
@@ -95,7 +95,7 @@ export default async function PublicSharePage({
   }
 
   return (
-    <div className="min-h-screen bg-bg text-fg flex flex-col">
+    <div className="min-h-dvh-safe bg-bg text-fg flex flex-col">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 h-14 flex items-center justify-between gap-4">

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { HIGHLIGHT_CSS } from "@/lib/annotations/highlight-styles";
@@ -13,7 +13,13 @@ import { getActor } from "@/server/auth/session";
 import { getDisplayPreferences } from "@/server/services/user-preferences";
 import { getLocaleSuggestion } from "@/server/i18n/locale-suggestion";
 import { LocaleSuggestionBanner } from "@/components/layout/locale-suggestion-banner";
-import { THEME_COOKIE, THEME_INIT_SCRIPT, parseTheme, serverThemeAttribute } from "@/lib/theme";
+import {
+  THEME_COLORS,
+  THEME_COOKIE,
+  THEME_INIT_SCRIPT,
+  parseTheme,
+  serverThemeAttribute,
+} from "@/lib/theme";
 import { Toaster } from "@/components/ui/sonner";
 import { OfflineBanner } from "@/components/offline/offline-banner";
 import { CookieNotice } from "@/components/legal/cookie-notice";
@@ -35,6 +41,25 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 const siteUrl = getSiteConfig().appUrl;
+
+/*
+ * Mobile step M1. `viewportFit: "cover"` lets the page use the whole screen
+ * (notch, rounded corners, home bar); the app keeps its content clear of them
+ * with the safe-area insets in app/globals.css. `resizes-content`: the on-screen
+ * keyboard shrinks the page instead of covering the composer (Chrome on Android;
+ * iOS ignores it). `theme-color` per device scheme; ThemeProvider switches both
+ * to the chosen theme's colour.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
+  ],
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();

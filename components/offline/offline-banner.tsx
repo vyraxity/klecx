@@ -65,7 +65,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-3 border-b border-border bg-surface-2/95 px-4 py-2.5 text-xs text-fg shadow-sm backdrop-blur-md transition-all duration-300"
+      className="fixed top-0 left-[env(safe-area-inset-left,0px)] right-[env(safe-area-inset-right,0px)] z-50 flex items-center justify-between gap-3 border-b border-border bg-surface-2/95 px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] text-xs text-fg shadow-sm backdrop-blur-md transition-all duration-300"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">

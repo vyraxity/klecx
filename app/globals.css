@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+/* Mobile step M1: devices without hover (phones, tablets used by touch).
+   `touch:hidden` hides keyboard-shortcut hints there. */
+@custom-variant touch (@media (hover: none));
 
 :root {
   /* surfaces */
@@ -238,5 +241,58 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+/*
+ * Mobile step M1: safe areas. The viewport is `viewport-fit=cover`
+ * (app/layout.tsx), so the page reaches under the notch, the rounded corners
+ * and the home bar; the body keeps its content clear of them on every edge.
+ * Full-screen layouts use `h-dvh-safe` / `min-h-dvh-safe` (100dvh minus the
+ * top and bottom insets) instead of `h-dvh` / `min-h-screen`, so they don't
+ * scroll by the inset. Fixed elements (banners, sheets, the cookie bar) add
+ * the insets themselves. Every inset is 0 on a device without them.
+ */
+@layer base {
+  body {
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+}
+
+@utility h-dvh-safe {
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+@utility min-h-dvh-safe {
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+/* Per-edge insets for fixed panels (sheets) whose own padding is 0. Physical
+   on purpose: a notch is on a screen edge, whatever the text direction. */
+@utility safe-pad-t {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@utility safe-pad-b {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@utility safe-pad-l {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+@utility safe-pad-r {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/*
+ * Mobile step M1: iOS Safari zooms the page into a text field whose font is
+ * under 16 px when it gets focus, and doesn't zoom back out. Below `sm`, every
+ * text field is at least 16 px. Unlayered, so it wins over `text-sm`/`text-xs`
+ * utilities (Tailwind's are in a layer); no field in the app is larger.
+ */
+@media (max-width: 639.98px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }

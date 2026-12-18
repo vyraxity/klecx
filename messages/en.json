@@ -3758,6 +3758,7 @@
   "CookieNotice": {
     "label": "Cookie notice",
     "text": "{appName} uses essential cookies to keep you signed in and remember your preferences. We don't use advertising or tracking cookies.",
+    "textShort": "{appName} uses <link>essential cookies</link> only.",
     "accept": "Accept",
     "policy": "Cookie policy",
     "close": "Close the cookie notice"

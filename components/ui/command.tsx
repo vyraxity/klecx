@@ -139,7 +139,7 @@ const CommandShortcut = ({
   return (
     <span
       className={cn(
-        "text-subtle ms-auto font-mono text-xs tracking-widest",
+        "text-subtle ms-auto font-mono text-xs tracking-widest touch:hidden",
         className
       )}
       {...props}

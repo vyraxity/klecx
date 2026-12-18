@@ -117,7 +117,7 @@ export function InviteLanding({ token, invitationId }: InviteLandingProps) {
 
   if (loading || authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg p-4">
+      <div className="min-h-dvh-safe flex items-center justify-center bg-bg p-4">
         <div className="flex flex-col items-center gap-3">
           <Spinner className="h-8 w-8 text-accent" />
           <p className="text-sm text-muted">{tInvite("checking")}</p>
@@ -128,7 +128,7 @@ export function InviteLanding({ token, invitationId }: InviteLandingProps) {
 
   if (inviteInfo?.requiresSignIn && !actor) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg p-4">
+      <div className="min-h-dvh-safe flex items-center justify-center bg-bg p-4">
         <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl text-center space-y-4">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
             <Users className="h-6 w-6" />
@@ -147,7 +147,7 @@ export function InviteLanding({ token, invitationId }: InviteLandingProps) {
 
   if (errorMsg || !inviteInfo || !inviteInfo.valid) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg p-4">
+      <div className="min-h-dvh-safe flex items-center justify-center bg-bg p-4">
         <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl text-center space-y-4">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft text-danger">
             <AlertCircle className="h-6 w-6" />
@@ -173,7 +173,7 @@ export function InviteLanding({ token, invitationId }: InviteLandingProps) {
   const isEmailMatch = Boolean(actor && inviteInfo.signedInEmailMatches);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg p-4">
+    <div className="min-h-dvh-safe flex items-center justify-center bg-bg p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xl space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent shadow-sm">

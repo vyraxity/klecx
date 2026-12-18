@@ -79,7 +79,7 @@ const SheetContent = React.forwardRef<
         {children}
         <SheetPrimitive.Close
           aria-label={label}
-          className="absolute right-4 top-4 rounded-sm p-1 text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+          className="absolute right-[calc(1rem+env(safe-area-inset-right,0px))] top-[calc(1rem+env(safe-area-inset-top,0px))] rounded-sm p-1 text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
         >
           <X className="h-4 w-4" strokeWidth={1.5} />
         </SheetPrimitive.Close>
