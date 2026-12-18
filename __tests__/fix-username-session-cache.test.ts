@@ -6,6 +6,7 @@
  * straight to `users`, so without a refresh the copy kept saying "no username
  * claimed" and the claim banner / dialog came back on every reload.
  */
+import { testAdminActor } from "@/server/testing/admin-token";
 import { db } from "@/server/db/client";
 import { auth } from "@/server/auth/auth";
 import { authSecondaryStorage } from "@/server/http/rate-limit";
@@ -105,10 +106,7 @@ describe("Username claim refreshes cached sessions", () => {
   });
 
   it("resetUsernameLimit refreshes the target's cached sessions", async () => {
-    await resetUsernameLimit(
-      { userId: adminId, role: "ADMIN", sessionId: "s", email: "a@example.test" },
-      userId
-    );
+    await resetUsernameLimit(testAdminActor(["users.profile"]), userId);
     expect((await readCachedUser(tokenA)).usernameChangeCount).toBe(0);
   });
 

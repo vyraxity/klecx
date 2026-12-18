@@ -7,6 +7,7 @@ How to use this file:
 - **Add** an entry whenever a step or review builds something that today needs a database edit, a log search or a provider dashboard to manage or fix (rule in `CLAUDE.md`). Give it the next number and the step that found it.
 - **Don't build the console here.** If a step needs an admin action right away, add the service function and an `/api/v1/admin/*` route (`route({ admin: "<permission>" })`, `docs/admin-api.md`) and record it here.
 - **Decided (owner, 2026-11-30): admin API routes.** The console is the **Klecx Backoffice** (`vyraxity/klecx-backoffice`, plan: `Klecx_Backoffice_Implementation_Guide.md` there, Part C maps each entry below to its step). It has its own database and never reads Klecx's: every screen calls `/api/v1/admin/*` with a per-request signed token (Ed25519, audience-bound, replay-protected; built in Backoffice Step 2.1, `docs/admin-api.md`), and Klecx runs its own services. When a Backoffice step builds an entry, mark it here ("built in Backoffice Step x.y").
+- **Status (Backoffice Step 7.2, 2026-12-18):** every entry below (§1–§25) is built and marked. The local-only way in through a Klecx `User.role = ADMIN` session cookie is gone: `/api/v1/admin/*` answers only the backoffice's signed token, in every environment. A new entry needs a route in this app **and** a backoffice screen (a [K+B] step).
 
 ---
 

@@ -64,7 +64,7 @@ export type BillingEventStatus = (typeof BILLING_EVENT_STATUSES)[number];
 const ACTIVATING_TYPES = new Set(["checkout.completed", "subscription.active", "subscription.trialing", "subscription.paid"]);
 
 function requireReason(admin: AdminActor) {
-  if (admin.source === "token" && !admin.reason?.trim()) {
+  if (!admin.reason?.trim()) {
     throw Errors.badRequest("A reason is required", "reason_required");
   }
 }

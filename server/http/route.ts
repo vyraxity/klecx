@@ -14,8 +14,8 @@ import {
 } from "@/lib/security/input";
 import { DELETED_USER_NAME, localizeDeletedUserNames } from "@/lib/users/deleted-user";
 import type { AdminPermission } from "@/lib/admin/permissions";
-import { devCookieAdmin, type AdminActor } from "@/server/admin/actor";
-import { hasAdminToken, verifyAdminToken } from "./admin-token";
+import type { AdminActor } from "@/server/admin/actor";
+import { verifyAdminToken } from "./admin-token";
 
 /** `admin:` value for a route any valid backoffice token may call (`GET /api/v1/admin/meta`). */
 export const ANY_ADMIN = "any" as const;
@@ -49,23 +49,12 @@ export function adminPermissionMissing(permission: AdminPermission) {
 }
 
 /**
- * Who calls an admin route: a valid backoffice token (with any other
- * `Authorization` header refused), or, outside production and without a
- * token, a signed-in Klecx account with `role = ADMIN` (until Backoffice Step 7.2).
+ * Who calls an admin route: a valid backoffice token, in every environment.
+ * A session cookie (even a Klecx `User.role = ADMIN` account's) never reaches
+ * an admin route: Backoffice Step 7.2 removed that local-only path.
  */
 async function resolveAdmin(req: NextRequest, rawBody: string, permission: AdminRequirement): Promise<AdminActor> {
-  let admin: AdminActor | null;
-  if (hasAdminToken(req) || env.NODE_ENV === "production") {
-    admin = await verifyAdminToken(req, rawBody);
-  } else {
-    const actor = await getActor(req, { disableCookieCache: true });
-    if (!actor) throw Errors.unauthorized();
-    if (!isAllowedRequestOrigin(req, env.APP_URL)) {
-      throw Errors.forbidden("Cross-site request refused", "origin_mismatch");
-    }
-    admin = devCookieAdmin(actor);
-    if (!admin) throw Errors.forbidden("Admin role required");
-  }
+  const admin = await verifyAdminToken(req, rawBody);
   if (permission !== ANY_ADMIN && !admin.perms.has(permission)) throw adminPermissionMissing(permission);
   return admin;
 }
@@ -159,7 +148,7 @@ export function route<
         status: res.status,
         ms,
         ...(userId ? { userId } : {}),
-        ...(admin ? { adminId: admin.adminId ?? "dev-cookie", ...(admin.requestId ? { backofficeRequestId: admin.requestId } : {}) } : {}),
+        ...(admin ? { adminId: admin.adminId, ...(admin.requestId ? { backofficeRequestId: admin.requestId } : {}) } : {}),
       };
       if (res.status >= 500) log.error(line, "request failed");
       else if (ms > SLOW_REQUEST_MS) log.warn(line, "slow request");
@@ -173,7 +162,6 @@ export function route<
       if (opts.admin) {
         adminRawBody = req.method === "GET" || req.method === "HEAD" ? "" : await readRawBody(req);
         admin = await resolveAdmin(req, adminRawBody, opts.admin);
-        userId = admin.userId;
       } else {
         // Step 10.1: a cookie-authenticated change must come from our own origin.
         if (!isAllowedRequestOrigin(req, env.APP_URL)) {
@@ -245,7 +233,7 @@ export function route<
       if (opts.rateLimit) {
         await limit(opts.rateLimit.policy, opts.rateLimit.key(ctx));
       } else if (admin) {
-        await limit("admin:default", admin.adminId ?? `dev:${admin.userId}`);
+        await limit("admin:default", admin.adminId);
       } else if (actor) {
         await limit("api:default", actor.userId);
       }

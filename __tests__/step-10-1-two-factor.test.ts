@@ -5,6 +5,8 @@
  * backup code, trusted device), new backup codes, turning it off, admin reset,
  * and the guards around it. Runs Better Auth for real against the test database.
  */
+import { testAdminActor } from "@/server/testing/admin-token";
+import type { AdminActor } from "@/server/admin/actor";
 import { NextRequest } from "next/server";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
@@ -312,12 +314,12 @@ describe("managing it", () => {
     sentEmails.length = 0;
 
     const user = { userId: oauthUserId, role: "USER", sessionId: "x", email: oauthEmail } as Actor;
-    await expectApiError(adminResetTwoFactor(user, userId, { identityCheck: "Matched the billing email" }), 403, "forbidden");
+    await expectApiError(adminResetTwoFactor(user as unknown as AdminActor, userId, { identityCheck: "Matched the billing email" }), 403, "forbidden");
 
-    const admin = { userId: adminId, role: "ADMIN", sessionId: "y", email: "admin@example.com" } as Actor;
+    const admin = testAdminActor(["users.security"], { adminId: `adm_${adminId}` });
     expect(await adminResetTwoFactor(admin, userId, { identityCheck: "Matched the billing email" })).toEqual({ ok: true, wasEnabled: true });
     expect((await getTwoFactorStatus(userId)).enabled).toBe(false);
-    expect(await db.auditLog.count({ where: { userId: adminId, action: "ADMIN_RESET_TWO_FACTOR", targetId: userId } })).toBe(1);
+    expect(await db.auditLog.count({ where: { adminId: admin.adminId, action: "ADMIN_RESET_TWO_FACTOR", targetId: userId } })).toBe(1);
     expect(sentEmails.filter((m) => m.template === "two-factor-changed")).toEqual([
       expect.objectContaining({ to: email, data: expect.objectContaining({ kind: "resetBySupport" }) }),
     ]);

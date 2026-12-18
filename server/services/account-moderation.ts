@@ -17,7 +17,7 @@ import { refreshUserSessionCache } from "@/server/auth/refresh-user-sessions";
  *   owner who pays for members. Suspending can freeze the credits too.
  *
  * Only an admin with `users.moderate` may do this (others get 403), never on
- * a Klecx `ADMIN` account or on oneself. Every change writes an `AuditLog`
+ * a Klecx `ADMIN` account. Every change writes an `AuditLog`
  * entry (`actor_type = ADMIN`). The backoffice calls the
  * `/api/v1/admin/users/:id/*` routes with a signed token (Backoffice Step 2.1).
  */
@@ -28,7 +28,7 @@ async function loadTarget(actor: AdminActor, userId: string) {
     select: { id: true, role: true, suspendedAt: true },
   });
   if (!user) throw Errors.notFound("User");
-  if (user.id === actor.userId || user.role === "ADMIN") {
+  if (user.role === "ADMIN") {
     throw Errors.forbidden("Admins can't be suspended or frozen here", "admin_target");
   }
   return user;

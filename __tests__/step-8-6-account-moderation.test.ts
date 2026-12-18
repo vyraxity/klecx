@@ -2,8 +2,10 @@
  * @jest-environment node
  *
  * Step 8.6 — abuse operations for the Creem account review:
- * - only admins may suspend / unsuspend / freeze / unfreeze (401 signed out, 403 otherwise),
- *   never another admin or themselves; every change is audited;
+ * - only backoffice admins with `users.moderate` may suspend / unsuspend / freeze /
+ *   unfreeze (401 without a token, even for a Klecx ADMIN cookie — Backoffice
+ *   Step 7.2; 403 without the permission), never a Klecx ADMIN account; every
+ *   change is audited;
  * - a suspended account can't sign in (ACCOUNT_SUSPENDED) and its sessions are revoked;
  * - frozen credits can't be spent (403 credits_frozen) until unfrozen.
  */
@@ -11,6 +13,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/server/db/client";
 import type { Actor } from "@/server/auth/session";
 import { reserve } from "@/server/services/credits";
+import { adminRequest, installTestAdminKey } from "@/server/testing/admin-token";
 import { POST as suspendRoute } from "@/app/api/v1/admin/users/[id]/suspend/route";
 import { POST as unsuspendRoute } from "@/app/api/v1/admin/users/[id]/unsuspend/route";
 import { POST as freezeRoute } from "@/app/api/v1/admin/users/[id]/freeze-credits/route";
@@ -41,12 +44,16 @@ const actorFor = (userId: string, role: Actor["role"] = "USER"): Actor => ({
   sessionId: `sess_${userId}`,
   email: `${userId}@example.com`,
 });
-const post = (path: string, body?: unknown) =>
+const ADMIN_ID = `adm_${admin}`;
+const plain = (path: string, body?: unknown) =>
   new NextRequest(`http://localhost:3000${path}`, {
     method: "POST",
     body: body === undefined ? undefined : JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
+/** A request carrying a backoffice token (every permission unless `perms`). */
+const post = (path: string, body?: unknown, perms?: string[]) => adminRequest(path, { body, perms, adminId: ADMIN_ID });
+let restoreKeys: () => void = () => {};
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 async function signIn() {
@@ -59,6 +66,7 @@ async function signIn() {
 
 beforeAll(async () => {
   jest.spyOn(console, "error").mockImplementation(() => {});
+  restoreKeys = installTestAdminKey();
   await db.user.createMany({
     data: [
       { id: admin, email: `${admin}@example.com`, name: "Admin", emailVerified: true, role: "ADMIN" },
@@ -73,9 +81,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  restoreKeys();
   const u = await db.user.findUnique({ where: { email: userEmail }, select: { id: true } });
   const ids = [admin, otherAdmin, ...(u ? [u.id] : [])];
-  await db.auditLog.deleteMany({ where: { userId: { in: ids } } });
+  await db.auditLog.deleteMany({ where: { OR: [{ userId: { in: ids } }, { adminId: ADMIN_ID }] } });
   await db.session.deleteMany({ where: { userId: { in: ids } } });
   await db.creditAccount.deleteMany({ where: { userId: { in: ids } } });
   await db.account.deleteMany({ where: { userId: { in: ids } } });
@@ -87,23 +96,24 @@ async function targetId() {
 }
 
 describe("Step 8.6 — account suspension and credit freeze", () => {
-  it("only admins: 401 signed out, 403 for anyone else; admins can't target admins or themselves", async () => {
+  it("only backoffice admins: 401 without a token (even a Klecx ADMIN cookie), 403 without the permission; never a Klecx ADMIN", async () => {
     const id = await targetId();
+    for (const who of [null, actorFor(id), actorFor(admin, "ADMIN")]) {
+      mockActor = who;
+      expect((await suspendRoute(plain(`/api/v1/admin/users/${id}/suspend`, { reason: "spam" }), ctx(id))).status).toBe(401);
+    }
     mockActor = null;
-    expect((await suspendRoute(post(`/api/v1/admin/users/${id}/suspend`, { reason: "spam" }), ctx(id))).status).toBe(401);
-    mockActor = actorFor(id);
     for (const [route, body] of [
       [suspendRoute, { reason: "spam" }],
       [unsuspendRoute, undefined],
       [freezeRoute, { reason: "spam" }],
       [unfreezeRoute, undefined],
     ] as const) {
-      expect((await route(post(`/api/v1/admin/users/${id}/x`, body), ctx(id))).status).toBe(403);
+      expect((await route(await post(`/api/v1/admin/users/${id}/x`, body, ["users.read"]), ctx(id))).status).toBe(403);
     }
-    mockActor = actorFor(admin, "ADMIN");
-    expect((await suspendRoute(post("/x", { reason: "spam" }), ctx(otherAdmin))).status).toBe(403);
-    expect((await suspendRoute(post("/x", { reason: "spam" }), ctx(admin))).status).toBe(403);
-    expect((await suspendRoute(post("/x", { reason: "spam" }), ctx("missing"))).status).toBe(404);
+    expect((await suspendRoute(await post("/x", { reason: "spam" }), ctx(otherAdmin))).status).toBe(403);
+    expect((await suspendRoute(await post("/x", { reason: "spam" }), ctx(admin))).status).toBe(403);
+    expect((await suspendRoute(await post("/x", { reason: "spam" }), ctx("missing"))).status).toBe(404);
     expect(await db.user.findUniqueOrThrow({ where: { id }, select: { suspendedAt: true } })).toEqual({ suspendedAt: null });
   });
 
@@ -112,35 +122,33 @@ describe("Step 8.6 — account suspension and credit freeze", () => {
     expect(await signIn()).toBe("ok");
     expect(await db.session.count({ where: { userId: id } })).toBeGreaterThan(0);
 
-    mockActor = actorFor(admin, "ADMIN");
-    const res = await suspendRoute(post("/x", { reason: "AUP violation: spam" }), ctx(id));
+    const res = await suspendRoute(await post("/x", { reason: "AUP violation: spam" }), ctx(id));
     expect(res.status).toBe(200);
     expect(await db.session.count({ where: { userId: id } })).toBe(0);
     expect(await signIn()).toBe("ACCOUNT_SUSPENDED");
-    expect(await db.auditLog.findFirst({ where: { userId: admin, action: "ADMIN_SUSPEND_USER", targetId: id } })).toMatchObject({
+    expect(await db.auditLog.findFirst({ where: { adminId: ADMIN_ID, action: "ADMIN_SUSPEND_USER", targetId: id } })).toMatchObject({
       metadata: { reason: "AUP violation: spam", freezeCredits: false },
     });
 
-    expect((await unsuspendRoute(post("/x"), ctx(id))).status).toBe(200);
+    expect((await unsuspendRoute(await post("/x"), ctx(id))).status).toBe(200);
     expect(await signIn()).toBe("ok");
   });
 
   it("frozen credits can't be spent until unfrozen; suspending can freeze them too", async () => {
     const id = await targetId();
     const account = await db.creditAccount.findUniqueOrThrow({ where: { userId: id } });
-    mockActor = actorFor(admin, "ADMIN");
 
-    expect((await freezeRoute(post("/x", { reason: "card testing" }), ctx(id))).status).toBe(200);
+    expect((await freezeRoute(await post("/x", { reason: "card testing" }), ctx(id))).status).toBe(200);
     await expect(reserve(account.id, 1, `s86_r1_${sfx}`, { generationId: `g1_${sfx}` })).rejects.toMatchObject({
       status: 403,
       code: "credits_frozen",
     });
-    expect((await unfreezeRoute(post("/x"), ctx(id))).status).toBe(200);
+    expect((await unfreezeRoute(await post("/x"), ctx(id))).status).toBe(200);
     await expect(reserve(account.id, 1, `s86_r2_${sfx}`, { generationId: `g2_${sfx}` })).resolves.toBeDefined();
 
-    expect((await suspendRoute(post("/x", { reason: "fraud", freezeCredits: true }), ctx(id))).status).toBe(200);
+    expect((await suspendRoute(await post("/x", { reason: "fraud", freezeCredits: true }), ctx(id))).status).toBe(200);
     expect((await db.creditAccount.findUniqueOrThrow({ where: { userId: id } })).frozenAt).not.toBeNull();
-    await unsuspendRoute(post("/x"), ctx(id));
-    await unfreezeRoute(post("/x"), ctx(id));
+    await unsuspendRoute(await post("/x"), ctx(id));
+    await unfreezeRoute(await post("/x"), ctx(id));
   });
 });

@@ -31,6 +31,7 @@ import { GET as deletionGet, POST as deletionPost } from "@/app/api/v1/me/accoun
 import { POST as restorePost } from "@/app/api/v1/account/restore/route";
 import { POST as adminPurgePost } from "@/app/api/v1/admin/users/[id]/purge-deleted/route";
 import { resetInMemoryRateLimits } from "@/server/http/rate-limit";
+import { adminRequest, installTestAdminKey } from "@/server/testing/admin-token";
 import type { Actor } from "@/server/auth/session";
 
 let mockActor: Actor | null = null;
@@ -318,11 +319,20 @@ describe("Step 9.5 — account deletion", () => {
   it("routes: 401 signed out; only admins can purge, and only deleted accounts", async () => {
     expect((await deletionGet(req("/api/v1/me/account/deletion"))).status).toBe(401);
     expect((await deletionPost(req("/api/v1/me/account/deletion", "POST", { confirmEmail: "x@y.z" }))).status).toBe(401);
-    mockActor = actor(B);
-    const forbidden = await adminPurgePost(req(`/api/v1/admin/users/${C.id}/purge-deleted`, "POST", {}), { params: Promise.resolve({ id: C.id }) });
-    expect(forbidden.status).toBe(403);
+    // Backoffice Step 7.2: only a backoffice token reaches admin routes; a cookie (even a Klecx ADMIN's) is 401.
+    const purgePath = `/api/v1/admin/users/${C.id}/purge-deleted`;
+    const params = { params: Promise.resolve({ id: C.id }) };
     mockActor = { ...actor(B), role: "ADMIN" };
-    const notDeleted = await adminPurgePost(req(`/api/v1/admin/users/${C.id}/purge-deleted`, "POST", { force: true }), { params: Promise.resolve({ id: C.id }) });
-    expect(notDeleted.status).toBe(404);
+    expect((await adminPurgePost(req(purgePath, "POST", { force: true }), params)).status).toBe(401);
+    mockActor = null;
+    const restoreKeys = installTestAdminKey();
+    try {
+      const forbidden = await adminPurgePost(await adminRequest(purgePath, { body: {}, perms: ["users.read"] }), params);
+      expect(forbidden.status).toBe(403);
+      const notDeleted = await adminPurgePost(await adminRequest(purgePath, { body: { force: true }, perms: ["users.erase"] }), params);
+      expect(notDeleted.status).toBe(404);
+    } finally {
+      restoreKeys();
+    }
   });
 });

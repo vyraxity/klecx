@@ -9,6 +9,8 @@
  *   the usual authorization (a stranger still gets 404).
  */
 import { db } from "@/server/db/client";
+import type { AdminActor } from "@/server/admin/actor";
+import { testAdminActor } from "@/server/testing/admin-token";
 import { env, validateEnv } from "@/server/env";
 import {
   assertFeature,
@@ -52,13 +54,13 @@ class CountingProvider implements AiProvider {
 }
 
 const unique = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-let admin: Actor;
+let admin: AdminActor;
 let owner: Actor;
 let stranger: Actor;
 let workspaceId: string;
 let provider: CountingProvider;
 
-async function mkUser(tag: string, role: "USER" | "ADMIN" = "USER"): Promise<Actor> {
+async function mkUser(tag: string, role: "USER" = "USER"): Promise<Actor> {
   const u = await db.user.create({
     data: { id: `ff_${tag}_${unique}`, name: tag, email: `ff_${tag}_${unique}@example.com`, emailVerified: true, role },
   });
@@ -83,7 +85,7 @@ const resumeAll = async () => {
 
 beforeAll(async () => {
   enableRuntimePausesForTesting(true);
-  admin = await mkUser("admin", "ADMIN");
+  admin = testAdminActor(undefined, { adminId: `adm_ff_${unique}` });
   owner = await mkUser("owner");
   stranger = await mkUser("stranger");
   workspaceId = (await db.workspace.create({ data: { ownerId: owner.userId, title: "Flags" } })).id;
@@ -152,7 +154,7 @@ describe("runtime pauses (admins)", () => {
   it("pause and resume take effect at once on this instance and are audited", async () => {
     const paused = await setFeatureFlag(admin, "ai", { enabled: false, reason: "provider outage" });
     expect(paused).toMatchObject({ key: "ai", enabled: false, disabledByEnv: false });
-    expect(paused.paused).toMatchObject({ reason: "provider outage", byUserId: admin.userId });
+    expect(paused.paused).toMatchObject({ reason: "provider outage", byAdminId: admin.adminId });
     expect(await isFeatureOn("ai")).toBe(false);
     expect((await getFeatureStates()).ai).toBe(false);
     await expectPaused(assertFeature("ai"), "ai_paused", "ai");
@@ -162,7 +164,7 @@ describe("runtime pauses (admins)", () => {
     expect(await isFeatureOn("ai")).toBe(true);
 
     const logs = await db.auditLog.findMany({
-      where: { userId: admin.userId, targetId: "ai" },
+      where: { adminId: admin.adminId, targetId: "ai" },
       orderBy: { createdAt: "asc" },
     });
     expect(logs.map((l) => l.action)).toEqual(["FEATURE_PAUSED", "FEATURE_RESUMED"]);
@@ -184,8 +186,8 @@ describe("runtime pauses (admins)", () => {
   });
 
   it("non-admins get 403 and change nothing", async () => {
-    await expect(listFeatureFlags(owner)).rejects.toMatchObject({ status: 403 });
-    await expect(setFeatureFlag(owner, "ai", { enabled: false })).rejects.toMatchObject({ status: 403 });
+    await expect(listFeatureFlags(owner as unknown as AdminActor)).rejects.toMatchObject({ status: 403 });
+    await expect(setFeatureFlag(owner as unknown as AdminActor, "ai", { enabled: false })).rejects.toMatchObject({ status: 403 });
     expect(await db.featureFlag.count()).toBe(0);
   });
 });
@@ -213,7 +215,7 @@ describe("image generation: off until an admin turns it on (2026-12-16)", () => 
   it("an admin turns it on (a row with enabled = true), audited, and entitlements follow", async () => {
     const on = await setFeatureFlag(admin, "imageGeneration", { enabled: true, reason: "Creem approved" });
     expect(on).toMatchObject({ enabled: true, defaultEnabled: false, paused: null });
-    expect(on.turnedOn).toMatchObject({ reason: "Creem approved", byUserId: admin.userId });
+    expect(on.turnedOn).toMatchObject({ reason: "Creem approved", byAdminId: admin.adminId });
     expect(await db.featureFlag.findUnique({ where: { key: "imageGeneration" } })).toMatchObject({ enabled: true });
     expect(await isFeatureOn("imageGeneration")).toBe(true);
     expect((await getFeatureStates()).imageGeneration).toBe(true);
@@ -227,7 +229,7 @@ describe("image generation: off until an admin turns it on (2026-12-16)", () => 
     expect(await isFeatureOn("imageGeneration")).toBe(false);
 
     const logs = await db.auditLog.findMany({
-      where: { userId: admin.userId, targetId: "imageGeneration" },
+      where: { adminId: admin.adminId, targetId: "imageGeneration" },
       orderBy: { createdAt: "asc" },
     });
     expect(logs.map((l) => l.action)).toEqual(["FEATURE_RESUMED", "FEATURE_PAUSED"]);

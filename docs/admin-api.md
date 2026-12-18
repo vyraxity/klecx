@@ -30,7 +30,9 @@ The JWT (EdDSA / Ed25519, header `kid`) holds:
 
 `server/http/admin-token.ts` verifies all of it; `server/testing/admin-token.ts` signs test tokens the same way the backoffice does.
 
-Admin routes accept **only** this token: no cookie session, so no origin check and no CSRF. **Exception until Backoffice Step 7.2:** outside production (`NODE_ENV !== "production"`) a request **without** a `Backoffice` token may use a normal Klecx session cookie of an account with `User.role = ADMIN` (every permission, same-origin only). In production that path is closed: no token → 401.
+Admin routes accept **only** this token, in **every** environment: no cookie session, so no origin check and no CSRF. Backoffice Step 7.2 (2026-12-18) removed the local-only exception that let a signed-in Klecx account with `User.role = ADMIN` call them without a token; the session isn't even read on an admin route, and no token → 401 everywhere. The `role` column stays (it still keeps moderation and recovery actions off Klecx `ADMIN` accounts: 403 `admin_target`).
+
+**Locally**, run the backoffice against Klecx with a local key pair (see [Keys](#keys): `generate-signing-key.mjs local`, `BACKOFFICE_AUDIENCE=klecx-local`), or call a route from a terminal with `scripts/admin-call.mjs` (`KLECX_API_URL=http://localhost:3000`, `KLECX_AUDIENCE=klecx-local` and the local private key in your shell). The backoffice's own tests use its fake Klecx; Klecx's tests sign tokens with `server/testing/admin-token.ts` (`installTestAdminKey()` + `adminRequest()` for routes, `testAdminActor()` for services).
 
 ## Errors
 
@@ -38,7 +40,6 @@ Admin routes accept **only** this token: no cookie session, so no origin check a
 | --- | --- | --- |
 | 401 | `admin_token_invalid` | no token, or any check above failed (the reason is only logged: `admin token refused`, `failure`), or the keys/audience aren't configured |
 | 403 | `admin_permission_missing` | valid token without the route's permission (`details.permission`) |
-| 401 / 403 | `unauthorized` / `forbidden` | dev cookie path only: signed out / not `role = ADMIN` |
 | 429 | `rate_limited` | more than 300 calls a minute by one admin (`admin:default`) |
 
 Other errors are the services' own (`{ error: { code, message, details?, requestId } }`).
@@ -142,7 +143,7 @@ All `/api/v1/admin/costs/*`, `/api/v1/admin/users/:id/costs`, and `/api/v1/admin
 `POST /api/v1/admin/users/:id/credits/adjust { delta, reason, category }` runs `adjust()` (`server/services/credits.ts`): a positive `delta` goes to the **top-up** balance (never expires, valued $0 in the cost reports, guide A5), a negative one takes plan credits first, then top-up, and is refused with 409 `insufficient_balance` (`details.balance`) rather than going below 0. `category` is `lost_payment` | `outage_compensation` | `support_gesture` | `correction` | `other`; the ledger row's reason is `admin_adjust:<category>` (the person's history shows "Adjustment"), the admin's own reason stays in `audit_logs`. The `ADMIN_ADJUST_CREDITS` audit row (delta, category, reason, ledger id, approval id, the limits) is written **in the same transaction** as the ledger row. Deleted accounts: 409 `account_deleted`.
 
 - **Idempotency:** the `Idempotency-Key` header is required (400 `idempotency_key_required`); the ledger key is `admin:adjust:<adminId>:<key>`, or `admin:approval:<approvalId>` for an approved one, so an approval can only ever change the balance once. A replay answers the first result with `replayed: true`.
-- **Four eyes (guide A3), checked again here:** without an approval in the token, an adjustment larger than the token's `credits.limit`, larger than 5,000 (`CREDIT_ADJUST_HARD_LIMIT`), or that would take this admin's unapproved adjustments today (UTC, both directions, read from `audit_logs`) above `credits.dailyLimit`, is refused with 403 `approval_required` (`details`: `limit`, `dailyLimit`, `usedToday`, `hardLimit`, `reason` = `over_limit` | `over_daily_limit`). A token without the `credits` claim may adjust nothing. With `approvalId` + `credits.approvedDelta`, only that exact `delta` runs (else 403 `approval_mismatch`). The dev-cookie path may adjust up to 5,000 per call.
+- **Four eyes (guide A3), checked again here:** without an approval in the token, an adjustment larger than the token's `credits.limit`, larger than 5,000 (`CREDIT_ADJUST_HARD_LIMIT`), or that would take this admin's unapproved adjustments today (UTC, both directions, read from `audit_logs`) above `credits.dailyLimit`, is refused with 403 `approval_required` (`details`: `limit`, `dailyLimit`, `usedToday`, `hardLimit`, `reason` = `over_limit` | `over_daily_limit`). A token without the `credits` claim may adjust nothing. With `approvalId` + `credits.approvedDelta`, only that exact `delta` runs (else 403 `approval_mismatch`).
 
 ## Privacy
 
@@ -160,7 +161,7 @@ Admins manage accounts and money, not content (guide A4). Every admin route decl
 
 ## Subscriptions (Backoffice Step 5.1)
 
-Every `billing.manage` write needs the token's `reason` claim (400 `reason_required` otherwise; the dev-cookie path has none) and is audited on the person. Each action changes our row the way the Creem webhook that follows will, so the webhook finds the same state (`subscription.scheduled_cancel`, `subscription.canceled`, `subscription.update`). Plan changes by support skip the `checkout` feature switch and the consent checkbox (they are not purchases by the person). With `charge_immediately`, Creem says it starts a new billing cycle from today (docs.creem.io, "Subscription upgrades", read 2026-12-17): check in test mode whether the `subscription.paid` that follows grants the new plan's full allowance.
+Every `billing.manage` write needs the token's `reason` claim (400 `reason_required` otherwise) and is audited on the person. Each action changes our row the way the Creem webhook that follows will, so the webhook finds the same state (`subscription.scheduled_cancel`, `subscription.canceled`, `subscription.update`). Plan changes by support skip the `checkout` feature switch and the consent checkbox (they are not purchases by the person). With `charge_immediately`, Creem says it starts a new billing cycle from today (docs.creem.io, "Subscription upgrades", read 2026-12-17): check in test mode whether the `subscription.paid` that follows grants the new plan's full allowance.
 
 ## Billing events (Backoffice Step 5.3)
 

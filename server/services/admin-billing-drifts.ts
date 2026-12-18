@@ -39,9 +39,9 @@ const RESYNC_EVENT: Partial<Record<ProviderSubscriptionStatus, string>> = {
   expired: "subscription.expired",
 };
 
-/** Writes change a person's plan: the backoffice must send a reason (guide A7.5). The dev-cookie path has none. */
+/** Writes change a person's plan: the backoffice must send a reason (guide A7.5). */
 function requireReason(admin: AdminActor) {
-  if (admin.source === "token" && !admin.reason?.trim()) {
+  if (!admin.reason?.trim()) {
     throw Errors.badRequest("A reason is required", "reason_required");
   }
 }
@@ -197,7 +197,7 @@ async function closeDrift(
     data: {
       resolvedAt: new Date(),
       resolution,
-      resolvedByAdminId: admin.adminId ?? admin.userId ?? null,
+      resolvedByAdminId: admin.adminId,
       resolveReason: reason?.slice(0, 500) ?? null,
     },
   });

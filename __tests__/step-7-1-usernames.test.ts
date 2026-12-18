@@ -18,6 +18,7 @@ import {
 import { GET as checkUsernameRoute } from "@/app/api/v1/usernames/check/route";
 import { PUT as claimUsernameRoute } from "@/app/api/v1/me/username/route";
 import { POST as resetLimitRoute } from "@/app/api/v1/admin/users/[id]/reset-username-limit/route";
+import { adminRequest, installTestAdminKey } from "@/server/testing/admin-token";
 
 let mockActor: {
   userId: string;
@@ -44,7 +45,7 @@ describe("Step 7.1 — Usernames (default + change once)", () => {
     // Clean up any test users
     await db.auditLog.deleteMany({
       where: {
-        userId: { in: [userId1, userId2, adminId, concurrentUserId] },
+        OR: [{ userId: { in: [userId1, userId2, adminId, concurrentUserId] } }, { adminId: `adm_${adminId}` }],
       },
     });
     await db.user.deleteMany({
@@ -100,7 +101,7 @@ describe("Step 7.1 — Usernames (default + change once)", () => {
   afterAll(async () => {
     await db.auditLog.deleteMany({
       where: {
-        userId: { in: [userId1, userId2, adminId, concurrentUserId] },
+        OR: [{ userId: { in: [userId1, userId2, adminId, concurrentUserId] } }, { adminId: `adm_${adminId}` }],
       },
     });
     await db.user.deleteMany({
@@ -287,42 +288,36 @@ describe("Step 7.1 — Usernames (default + change once)", () => {
   });
 
   describe("Admin Reset Username Limit", () => {
-    test("non-admin actor cannot reset limit (403 Forbidden)", async () => {
-      mockActor = {
-        userId: userId1,
-        role: "USER",
-        sessionId: `sess_${userId1}`,
-        email: `u1_${testSuffix}@example.com`,
-      };
+    const resetPath = `/api/v1/admin/users/${userId1}/reset-username-limit`;
+    const params = () => ({ params: Promise.resolve({ id: userId1 }) });
 
-      const req = new NextRequest(
-        `http://localhost:3000/api/v1/admin/users/${userId1}/reset-username-limit`,
-        { method: "POST" }
-      );
-
-      const res = await resetLimitRoute(req, {
-        params: Promise.resolve({ id: userId1 }),
-      });
-      expect(res.status).toBe(403);
+    test("a cookie never resets the limit, even a Klecx ADMIN's (401; Backoffice Step 7.2)", async () => {
+      for (const role of ["USER", "ADMIN"] as const) {
+        mockActor = { userId: role === "ADMIN" ? adminId : userId1, role, sessionId: `sess_${role}`, email: `${role}_${testSuffix}@example.com` };
+        const res = await resetLimitRoute(new NextRequest(`http://localhost:3000${resetPath}`, { method: "POST" }), params());
+        expect(res.status).toBe(401);
+      }
+      mockActor = null;
     });
 
-    test("admin actor can reset target user limit and audit log is written", async () => {
-      mockActor = {
-        userId: adminId,
-        role: "ADMIN",
-        sessionId: `sess_${adminId}`,
-        email: `admin_${testSuffix}@example.com`,
-      };
+    test("a backoffice token without users.profile → 403", async () => {
+      const restoreKeys = installTestAdminKey();
+      try {
+        const res = await resetLimitRoute(await adminRequest(resetPath, { perms: ["users.read"] }), params());
+        expect(res.status).toBe(403);
+      } finally {
+        restoreKeys();
+      }
+    });
 
-      const req = new NextRequest(
-        `http://localhost:3000/api/v1/admin/users/${userId1}/reset-username-limit`,
-        { method: "POST" }
-      );
-
-      const res = await resetLimitRoute(req, {
-        params: Promise.resolve({ id: userId1 }),
-      });
-      expect(res.status).toBe(200);
+    test("a backoffice admin can reset target user limit and audit log is written", async () => {
+      const restoreKeys = installTestAdminKey();
+      try {
+        const res = await resetLimitRoute(await adminRequest(resetPath, { perms: ["users.profile"], adminId: `adm_${adminId}` }), params());
+        expect(res.status).toBe(200);
+      } finally {
+        restoreKeys();
+      }
 
       const dbUser = await db.user.findUnique({ where: { id: userId1 } });
       expect(dbUser?.usernameChangeCount).toBe(0);
@@ -330,7 +325,7 @@ describe("Step 7.1 — Usernames (default + change once)", () => {
       // Verify audit log
       const audit = await db.auditLog.findFirst({
         where: {
-          userId: adminId,
+          adminId: `adm_${adminId}`,
           action: "ADMIN_RESET_USERNAME_LIMIT",
           targetId: userId1,
         },

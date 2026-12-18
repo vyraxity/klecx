@@ -215,7 +215,7 @@ async function earlierRun(admin: AdminActor, job: JobName) {
 export async function runAdminJob(caller: AdminCaller, jobName: string, input: { confirm?: string } = {}) {
   const admin = requireAdminPermission(caller, "jobs.run");
   const job = requireJob(jobName);
-  if (admin.source === "token" && !admin.reason?.trim()) {
+  if (!admin.reason?.trim()) {
     throw Errors.badRequest("A reason is required", "reason_required");
   }
   if (isErasingJob(job) && input.confirm !== job) {
