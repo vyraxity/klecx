@@ -1,6 +1,8 @@
 // Backoffice Step 2.1: call one Klecx admin route from a terminal, signed like
-// the backoffice does, until the backoffice's own screens exist (it replaces the
-// old "browser console" calls, which production and preview now refuse).
+// the backoffice does. Since Backoffice Step 7.2 it is also the only way to call
+// one locally without the backoffice (the old "browser console" calls with a
+// `role = ADMIN` account are refused everywhere): use KLECX_API_URL=http://localhost:3000,
+// KLECX_AUDIENCE=klecx-local and a pair from `generate-signing-key.mjs local`.
 //
 // Usage (the values come from that environment's settings; never commit them or paste them in chat):
 //   export KLECX_API_URL=https://dev.klecx.com KLECX_AUDIENCE=klecx-preview

@@ -51,7 +51,7 @@ export interface AdminSpeechCacheList {
 
 function requireReason(admin: AdminActor): string | null {
   const reason = admin.reason?.trim() ?? "";
-  if (admin.source === "token" && reason.length < 3) {
+  if (reason.length < 3) {
     throw Errors.badRequest("A reason is required (at least 3 characters)", "reason_required");
   }
   return reason || null;

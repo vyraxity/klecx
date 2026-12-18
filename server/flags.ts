@@ -125,7 +125,7 @@ export interface AdminFeatureState {
   disabledByEnv: boolean;
   /**
    * An admin's runtime pause, if any: `byAdminId` = the backoffice admin,
-   * `byUserId` = a Klecx `ADMIN` account (local dev-cookie path, and pauses from before Backoffice Step 2.1).
+   * `byUserId` = a Klecx `ADMIN` account (pauses from before Backoffice Step 2.1, and the local cookie path removed in Step 7.2).
    */
   paused: SwitchChange | null;
   /** An admin turned on a feature that is off by default (image generation). */
@@ -194,7 +194,7 @@ export async function setFeatureFlag(
     const by = {
       enabled: input.enabled,
       reason,
-      updatedById: admin.userId ?? null,
+      updatedById: null,
       updatedByAdminId: admin.adminId,
     };
     await db.$transaction([
@@ -203,7 +203,7 @@ export async function setFeatureFlag(
     ], SWITCH_TX_OPTIONS);
   }
   log.warn(
-    { feature: key, enabled: input.enabled, adminId: admin.adminId ?? `dev:${admin.userId}` },
+    { feature: key, enabled: input.enabled, adminId: admin.adminId },
     "feature flag changed"
   );
   cache = null;

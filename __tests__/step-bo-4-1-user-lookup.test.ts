@@ -11,6 +11,7 @@
  * - Sign-in IPs: only with an approved reveal of this person in the token,
  *   audited `ADMIN_VIEWED_IPS` with the approval id.
  */
+import { testAdminActor } from "@/server/testing/admin-token";
 import path from "path";
 import { NextRequest } from "next/server";
 import { db } from "@/server/db/client";
@@ -348,9 +349,9 @@ describe("GET /api/v1/admin/users/:id/sign-in-ips", () => {
     expect(row?.metadata).toMatchObject({ approvalId: "apr_ok_41", sessions: 2 });
   });
 
-  test("the dev cookie path never carries a reveal", async () => {
+  test("an admin without an approved reveal gets no addresses", async () => {
     await expect(
-      listSignInIps({ userId: "u_admin", role: "ADMIN", sessionId: "s", email: "a@example.com" }, A)
+      listSignInIps(testAdminActor(["users.read", "users.ip.request"]), A)
     ).rejects.toMatchObject({ code: "ip_reveal_not_approved" });
   });
 });

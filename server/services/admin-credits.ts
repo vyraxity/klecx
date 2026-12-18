@@ -38,11 +38,6 @@ const DAY_MS = 86_400_000;
 export const ADMIN_ADJUST_CREDITS = "ADMIN_ADJUST_CREDITS";
 /** Ledger reason prefix: the person's history shows "Adjustment"; the code says why. */
 export const ADMIN_ADJUST_LEDGER_REASON = "admin_adjust";
-/**
- * The dev-cookie path (local only, until Backoffice Step 7.2) has every
- * permission but no backoffice roles: it may adjust up to the hard limit.
- */
-export const DEV_COOKIE_CREDIT_LIMIT = CREDIT_ADJUST_HARD_LIMIT;
 const RECENT_LEDGER_ROWS = 20;
 
 async function requireUser(userId: string) {
@@ -273,7 +268,6 @@ export async function adjustedTodayWithoutApproval(adminId: string, now = new Da
 type Limits = { limit: number | null; dailyLimit: number | null; approval: { id: string; delta: number } | null };
 
 function limitsOf(admin: AdminActor): Limits {
-  if (admin.source === "dev-cookie") return { limit: DEV_COOKIE_CREDIT_LIMIT, dailyLimit: null, approval: null };
   const c = admin.creditAdjust;
   return { limit: c?.limit ?? null, dailyLimit: c?.dailyLimit ?? null, approval: c?.approval ?? null };
 }
@@ -340,7 +334,7 @@ export async function adminAdjustCredits(
 
   const ledgerKey = approval
     ? `admin:approval:${approval.id}`
-    : `admin:adjust:${admin.adminId ?? admin.userId ?? "dev"}:${idempotencyKey}`;
+    : `admin:adjust:${admin.adminId}:${idempotencyKey}`;
   let ledgerId: string | null = null;
   let balance;
   try {

@@ -31,9 +31,9 @@ const RECENT_REFUND_APPROVALS = 20;
 const LIVE = new Set<SubStatus>(["ACTIVE", "TRIALING"]);
 const CANCELLABLE = new Set<SubStatus>(["ACTIVE", "TRIALING", "PAST_DUE", "PAUSED"]);
 
-/** Writes change a person's money: the backoffice must send a reason (guide A7.5). The dev-cookie path has none. */
+/** Writes change a person's money: the backoffice must send a reason (guide A7.5). */
 function requireReason(admin: AdminActor) {
-  if (admin.source === "token" && !admin.reason?.trim()) {
+  if (!admin.reason?.trim()) {
     throw Errors.badRequest("A reason is required", "reason_required");
   }
 }
@@ -288,7 +288,7 @@ export async function changeAdminSubscriptionPlan(
     {
       requestId,
       key: `admin-plan-change:${admin.idempotencyKey ?? requestId}`,
-      actorId: admin.adminId ?? admin.userId ?? null,
+      actorId: admin.adminId,
     }
   );
   const after = await loadById(subscriptionId);

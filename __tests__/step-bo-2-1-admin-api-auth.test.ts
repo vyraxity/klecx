@@ -9,8 +9,8 @@
  * - For every admin route: a token without the permission → 403; a token for
  *   another audience, an expired one, a replayed `jti`, one for another path,
  *   method or body, an unknown key, another issuer, a too-long lifetime → 401.
- * - In production, no token (or a Klecx ADMIN cookie) → 401; outside it, the
- *   cookie path still works for `role = ADMIN` only.
+ * - No token → 401 in every environment, even for a signed-in Klecx ADMIN
+ *   account (Backoffice Step 7.2 removed the local cookie path).
  * - An action through a token is audited with `actor_type = ADMIN`.
  */
 import fs from "fs";
@@ -288,31 +288,36 @@ describe("Backoffice Step 2.1 — refusals on every admin route", () => {
   });
 });
 
-describe("Backoffice Step 2.1 — the cookie path", () => {
-  test("in production, no token → 401 even for a Klecx ADMIN account", async () => {
-    mutableEnv.NODE_ENV = "production";
-    mockActor = { userId: "u_admin", role: "ADMIN", sessionId: "s", email: "a@example.com" };
-    for (const r of ADMIN_ROUTES) {
-      const res = await call(r, null);
-      expect({ route: `${r.method} ${r.path}`, status: res.status }).toEqual({ route: `${r.method} ${r.path}`, status: 401 });
+describe("Backoffice Step 7.2 — no cookie path", () => {
+  const cookieAdmin: Actor = { userId: "u_admin", role: "ADMIN", sessionId: "s", email: "a@example.com" };
+
+  test.each(["production", "development", "test"] as const)(
+    "%s: a signed-in Klecx ADMIN account without a token → 401 on every admin route",
+    async (nodeEnv) => {
+      mutableEnv.NODE_ENV = nodeEnv;
+      mockActor = cookieAdmin;
+      for (const r of ADMIN_ROUTES) {
+        const res = await call(r, null);
+        expect({ route: `${r.method} ${r.path}`, status: res.status }).toEqual({ route: `${r.method} ${r.path}`, status: 401 });
+        expect(await errorCode(res)).toBe("admin_token_invalid");
+      }
     }
-  });
+  );
 
-  test("outside production: signed out → 401, a USER → 403, an ADMIN reaches the route", async () => {
+  test("the session is never even read on an admin route", async () => {
+    mockActor = cookieAdmin;
+    const { getActor } = jest.requireMock("../server/auth/session") as { getActor: jest.Mock };
+    getActor.mockClear();
     expect((await call(meta, null)).status).toBe(401);
-    mockActor = { userId: "u_user", role: "USER", sessionId: "s", email: "u@example.com" };
-    expect((await call(meta, null)).status).toBe(403);
-    mockActor = { userId: "u_admin", role: "ADMIN", sessionId: "s", email: "a@example.com" };
-    expect((await call(meta, null)).status).toBe(200);
+    expect((await call(meta, { perms: [] })).status).toBe(200);
+    expect(getActor).not.toHaveBeenCalled();
   });
 
-  test("outside production, a cookie admin from another origin is refused", async () => {
-    mockActor = { userId: "u_admin", role: "ADMIN", sessionId: "s", email: "a@example.com" };
-    const res = await call({ method: "POST", path: "/api/v1/admin/users/:id/unsuspend" }, null, {
-      headers: { origin: "https://evil.example" },
-    });
-    expect(res.status).toBe(403);
-    expect(await errorCode(res)).toBe("origin_mismatch");
+  test("the code keeps no cookie fallback", () => {
+    const route = fs.readFileSync(path.join(process.cwd(), "server/http/route.ts"), "utf8");
+    const actor = fs.readFileSync(path.join(process.cwd(), "server/admin/actor.ts"), "utf8");
+    expect(route).not.toMatch(/devCookieAdmin|dev-cookie/);
+    expect(actor).not.toMatch(/devCookieAdmin|source: "token" \| "dev-cookie"/);
   });
 });
 

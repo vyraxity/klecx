@@ -43,7 +43,6 @@ export function uuidV7LowerBound(ms: number): string {
 
 /** Whether `admin` wrote an `audit_logs` row for this request (started at `startedAt`). */
 export async function adminWriteAudited(admin: AdminActor, startedAt: number): Promise<boolean> {
-  if (!admin.adminId) return true; // dev-cookie path: not a backoffice write
   const keys: object[] = [];
   if (admin.requestId) keys.push({ metadata: { path: ["backofficeRequestId"], equals: admin.requestId } });
   if (admin.idempotencyKey) keys.push({ metadata: { path: ["idempotencyKey"], equals: admin.idempotencyKey } });
@@ -68,7 +67,6 @@ export async function checkAdminWriteAudited(
   route: { method: string; path: string; pathname: string; requestId: string },
   startedAt: number
 ): Promise<void> {
-  if (admin.source !== "token") return;
   if (route.method === "GET" || route.method === "HEAD") return;
   if (admin.writeUnchanged) return;
   const audited = await adminWriteAudited(admin, startedAt);

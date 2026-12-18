@@ -91,4 +91,4 @@ Since Backoffice Step 2.1, `/api/v1/admin/*` accepts only a token signed with th
 - `node scripts/admin-call.mjs POST /api/v1/admin/alerts/run`
 - `node scripts/admin-call.mjs POST /api/v1/admin/monitoring/test-error`
 
-Locally (`npm run dev`), until Backoffice Step 7.2, an account with `users.role = ADMIN` (set it with `npx prisma studio`, then sign out and in) can still call them from the browser console, e.g. `await (await fetch("/api/v1/admin/alerts/run", { method: "POST" })).json()`.
+Locally, the same script works with `KLECX_API_URL=http://localhost:3000`, `KLECX_AUDIENCE=klecx-local` and a local key pair (`docs/admin-api.md`, "Keys"); the backoffice's Operations pages call them too. The browser-console path for `users.role = ADMIN` accounts was removed in Backoffice Step 7.2.

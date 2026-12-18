@@ -42,7 +42,7 @@ async function loadTarget(admin: AdminActor, userId: string): Promise<Target> {
     select: { id: true, email: true, role: true, deletedAt: true },
   });
   if (!user) throw Errors.notFound("User");
-  if (user.id === admin.userId || user.role === "ADMIN") {
+  if (user.role === "ADMIN") {
     throw Errors.forbidden("Admin accounts can't be changed here", "admin_target");
   }
   if (user.deletedAt) {

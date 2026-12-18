@@ -5,6 +5,8 @@
  * against a hand calculation on seeded data) and alerts (a drill on seeded data).
  * The seeded rows are dated in March 2001 so other tests' data never falls in range.
  */
+import { testAdminActor } from "@/server/testing/admin-token";
+import type { AdminActor } from "@/server/admin/actor";
 import { Writable } from "node:stream";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -280,8 +282,8 @@ describe("provider cost and business metrics (hand calculation)", () => {
 
   test("admins only, and at most 92 days", async () => {
     const user = { userId: "u", role: "USER", sessionId: "s", email: "u@e.c" } as Actor;
-    const admin = { ...user, role: "ADMIN" } as Actor;
-    await expect(getBusinessMetrics(user, { from: FROM, to: TO })).rejects.toMatchObject({ status: 403 });
+    const admin = testAdminActor(["metrics.read"]);
+    await expect(getBusinessMetrics(user as unknown as AdminActor, { from: FROM, to: TO })).rejects.toMatchObject({ status: 403 });
     await expect(getBusinessMetrics(admin, { from: TO, to: FROM })).rejects.toMatchObject({ code: "invalid_range" });
     await expect(getBusinessMetrics(admin, { from: D("01T00:00:00"), to: new Date("2001-07-01Z") })).rejects.toMatchObject({ code: "range_too_long" });
   });

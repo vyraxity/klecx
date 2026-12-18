@@ -50,9 +50,9 @@ node scripts/admin-call.mjs PUT /api/v1/admin/features/ai '{"enabled":false,"rea
 node scripts/admin-call.mjs PUT /api/v1/admin/features/ai '{"enabled":true}'
 ```
 
-Locally (`npm run dev`, not production), the old way still works until Backoffice Step 7.2: signed in with a `users.role = ADMIN` account, run `await (await fetch("/api/v1/admin/features")).json()` (or the `PUT`) in the browser console.
+Locally, use the same script with `KLECX_API_URL=http://localhost:3000`, `KLECX_AUDIENCE=klecx-local` and a local key pair (`docs/admin-api.md`, "Keys"), or the backoffice's Operations → Feature switches. The old browser-console call with a `users.role = ADMIN` account was removed in Backoffice Step 7.2 (401 without a token, in every environment).
 
-Replace `ai` with any key from the table. Each answer shows `enabled` (what the app does now), `disabledByEnv` (off through `DISABLED_FEATURES`: change the variable and redeploy instead) and `paused` (who paused it — `byAdminId` for a backoffice admin, `byUserId` for a Klecx admin account — when and why).
+Replace `ai` with any key from the table. Each answer shows `enabled` (what the app does now), `disabledByEnv` (off through `DISABLED_FEATURES`: change the variable and redeploy instead) and `paused` (who paused it — `byAdminId` for a backoffice admin, `byUserId` only on pauses made by a Klecx admin account before Backoffice Step 2.1 — when and why).
 
 Every change is written to `audit_logs` (`FEATURE_PAUSED` / `FEATURE_RESUMED`, `target_id` = the key) and logged as `feature flag changed`; `GET /api/v1/admin/features/history?key&limit&cursor` (`features.read`, Backoffice Step 6.1) exposes that history to the backoffice. The pauses themselves are rows in `feature_flags` (a row means "off"). Deleting a row by hand also resumes the feature, within 10 seconds.
 
