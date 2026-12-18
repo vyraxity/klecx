@@ -303,6 +303,53 @@ export const adminMetricsDto = z.object({
   limitHits: z.record(z.string(), z.object({ people: z.number(), hits: z.number() })),
 });
 
+export const ADMIN_LIMIT_KINDS = [
+  "DAILY_CREDIT_CAP",
+  "CONCURRENCY",
+  "SEARCH_CAP",
+  "VOICE_CAP",
+  "READ_ALOUD_CAP",
+] as const;
+
+export const adminLimitHitItemDto = z.object({
+  id: z.string(),
+  userId: z.string(),
+  userName: z.string().nullable(),
+  userEmail: z.string().nullable(),
+  userEmailMasked: z.boolean(),
+  plan: z.string(),
+  kind: z.string(),
+  day: z.string(),
+  count: z.number(),
+  firstAt: iso,
+  lastAt: iso,
+});
+
+export const adminLimitHitTopAccountDto = z.object({
+  userId: z.string(),
+  userName: z.string().nullable(),
+  userEmail: z.string().nullable(),
+  userEmailMasked: z.boolean(),
+  plan: z.string(),
+  totalHits: z.number(),
+  daysHit: z.number(),
+  kinds: z.array(z.string()),
+  lastAt: iso,
+});
+
+export const adminLimitHitsDto = z.object({
+  range: z.object({ from: iso, to: iso }),
+  items: z.array(adminLimitHitItemDto),
+  topAccounts: z.array(adminLimitHitTopAccountDto),
+  totals: z.object({
+    hits: z.number(),
+    people: z.number(),
+    rows: z.number(),
+  }),
+  nextCursor: z.string().nullable(),
+  hasPii: z.boolean(),
+});
+
 export const adminRouteMethodDto = z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 export const adminMetaDto = z.object({
   /** `BACKOFFICE_AUDIENCE` of this deployment. */

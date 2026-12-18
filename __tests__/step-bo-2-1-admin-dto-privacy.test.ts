@@ -291,12 +291,19 @@ beforeAll(async () => {
       data: { job: "reap-ask-messages", status: "SUCCEEDED", startedAt: new Date(), finishedAt: new Date(), result: { messages: 1, questions: 0 } },
     })
   ).id;
+  // Step 6.2: a plan-limit hit row for the seeded user.
+  await db.usageLimitHit.upsert({
+    where: { userId_kind_day: { userId, kind: "SEARCH_CAP", day: todayUtc } },
+    create: { userId, kind: "SEARCH_CAP", day: todayUtc, count: 3, firstAt: new Date(), lastAt: new Date() },
+    update: {},
+  });
 });
 
 afterAll(async () => {
   await db.jobRun.deleteMany({ where: { id: jobRunId } });
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
+  await db.usageLimitHit.deleteMany({ where: { userId } });
   await db.memberLimitGrace.deleteMany({ where: { ownerId: userId } });
   await db.billingEvent.deleteMany({ where: { id: billingEventId } });
   await db.costDailyUserBreakdown.deleteMany({ where: { userId } });
