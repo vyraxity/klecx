@@ -19,6 +19,27 @@ export function parseTheme(value: unknown): Theme | null {
     : null;
 }
 
+/**
+ * Mobile step M1: the browser bar / status bar colour (`theme-color`), equal to
+ * `--bg` in app/globals.css for each theme (oklch converted to hex, because
+ * older phone browsers don't read oklch here). A test keeps them in step.
+ */
+export const THEME_COLORS: Record<ResolvedTheme, string> = {
+  light: "#f9fafb",
+  dark: "#0b0d12",
+};
+
+/**
+ * The `viewport` export of app/layout.tsx renders one `theme-color` per device
+ * colour scheme. When the person chose a theme other than the device's, both
+ * follow the chosen one, so the browser bar matches the page.
+ */
+export function syncThemeColorMeta(resolved: ResolvedTheme, doc: Document = document): void {
+  for (const meta of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.setAttribute("content", THEME_COLORS[resolved]);
+  }
+}
+
 /** `data-theme` for the server-rendered <html>: undefined for "system" (the head script resolves it). */
 export function serverThemeAttribute(theme: Theme): ResolvedTheme | undefined {
   return theme === "system" ? undefined : theme;

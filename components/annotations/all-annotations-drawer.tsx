@@ -188,7 +188,7 @@ export function AllAnnotationsDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-md p-0 flex flex-col bg-background border-s border-border h-full shadow-2xl"
+        className="w-full sm:max-w-md p-0 safe-pad-t safe-pad-b safe-pad-l safe-pad-r flex flex-col bg-background border-s border-border h-full shadow-2xl"
       >
         <SheetHeader className="p-4 border-b border-border space-y-0 shrink-0">
           <SheetTitle className="text-sm font-semibold flex items-center gap-2">

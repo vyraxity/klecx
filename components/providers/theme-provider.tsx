@@ -7,6 +7,7 @@ import {
   THEME_COOKIE,
   THEME_COOKIE_MAX_AGE,
   parseTheme,
+  syncThemeColorMeta,
   type ResolvedTheme,
   type Theme,
 } from "@/lib/theme";
@@ -100,6 +101,11 @@ export function ThemeProvider({
       // Storage blocked: nothing to clean up.
     }
   }, [cookieTheme]);
+
+  // M1: the browser/status bar colour follows the theme shown, not only the device's.
+  React.useEffect(() => {
+    if (resolvedTheme) syncThemeColorMeta(resolvedTheme);
+  }, [resolvedTheme]);
 
   // "System" follows the device when it switches between light and dark.
   React.useEffect(() => {

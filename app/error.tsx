@@ -28,7 +28,7 @@ export default function ErrorPage({
     : "/support";
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-bg text-fg px-4 py-8">
+    <div className="min-h-dvh-safe w-full flex items-center justify-center bg-bg text-fg px-4 py-8">
       <div className="w-full max-w-xl">
         <EmptyState
           icon={<AlertTriangle className="h-6 w-6 text-accent" />}

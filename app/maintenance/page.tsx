@@ -27,7 +27,7 @@ export default async function MaintenancePage() {
   const site = getSiteConfig();
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-between bg-bg text-fg px-4 py-8">
+    <div className="min-h-dvh-safe w-full flex flex-col items-center justify-between bg-bg text-fg px-4 py-8">
       {/* Top Header */}
       <header className="w-full max-w-4xl flex items-center justify-between pb-6">
         <div className="flex items-center gap-2">

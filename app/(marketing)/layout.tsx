@@ -16,7 +16,7 @@ export default async function MarketingLayout({
 }) {
   const locale = await getLocale();
   return (
-    <div className="flex min-h-screen w-full flex-col bg-bg text-fg">
+    <div className="flex min-h-dvh-safe w-full flex-col bg-bg text-fg">
       <OrganizationJsonLd locale={locale} />
       <WebSiteJsonLd locale={locale} />
       <SoftwareApplicationJsonLd locale={locale} />

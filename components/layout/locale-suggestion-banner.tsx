@@ -58,7 +58,7 @@ export function LocaleSuggestionBanner({
       aria-label={suggestion.strings.regionLabel}
       lang={suggestion.locale}
       data-testid="locale-suggestion"
-      className="fixed inset-x-4 top-3 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-lg"
+      className="fixed left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-50 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-lg"
     >
       <Languages className="h-5 w-5 shrink-0 text-accent" aria-hidden />
       <p className="min-w-0 flex-1 text-sm text-fg">{suggestion.strings.message}</p>

@@ -387,7 +387,7 @@ export function Sidebar({
               <TooltipContent side="right">
                 <span>
                   {toggleLabel}{" "}
-                  <kbd className="bg-surface-3 ms-1 rounded px-1 py-0.5 font-mono text-[10px]">
+                  <kbd className="bg-surface-3 ms-1 rounded px-1 touch:hidden py-0.5 font-mono text-[10px]">
                     [
                   </kbd>
                 </span>
@@ -437,7 +437,7 @@ export function Sidebar({
                 <TooltipContent side="right">
                   <span>
                     {t("search")}{" "}
-                    <kbd className="bg-surface-3 ms-1 rounded px-1 py-0.5 font-mono text-[10px]">
+                    <kbd className="bg-surface-3 ms-1 rounded px-1 touch:hidden py-0.5 font-mono text-[10px]">
                       ⌘K
                     </kbd>
                   </span>
@@ -463,7 +463,7 @@ export function Sidebar({
                   <Search className="h-4 w-4" strokeWidth={1.5} />
                   <span>{t("search")}</span>
                 </span>
-                <kbd className="border-border bg-surface-2 text-subtle rounded border px-1.5 py-0.5 font-mono text-[10px]">
+                <kbd className="border-border bg-surface-2 text-subtle rounded border px-1.5 touch:hidden py-0.5 font-mono text-[10px]">
                   Ctrl K
                 </kbd>
               </Button>
