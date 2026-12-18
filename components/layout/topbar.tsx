@@ -41,6 +41,7 @@ import {
   settingsReturnHref,
   topbarPage,
 } from "@/lib/layout/topbar-page";
+import { isPhoneLayout } from "@/lib/layout/phone-layout";
 
 export interface TopbarProps {
   /** The sidebar's entry for the workspace page being shown (null elsewhere, or when it isn't listed). */
@@ -48,6 +49,11 @@ export interface TopbarProps {
   currentUserId?: string;
   projects: SidebarProjectItem[];
   onRenameWorkspace: (workspaceId: string, title: string) => Promise<void>;
+  /**
+   * Phones (below `md`): renaming opens the app shell's rename dialog instead
+   * of the inline field, which is only a few characters wide there (M2).
+   */
+  onRequestRenameWorkspace?: (workspace: SidebarWorkspaceItem) => void;
   onMoveWorkspace: (
     workspaceId: string,
     projectId: string | null,
@@ -61,6 +67,7 @@ export function Topbar({
   currentUserId,
   projects,
   onRenameWorkspace,
+  onRequestRenameWorkspace,
   onMoveWorkspace,
   onArchiveWorkspace,
   onRequestDeleteWorkspace,
@@ -161,6 +168,10 @@ export function Topbar({
 
   const startEditingTitle = () => {
     if (!activeWorkspace) return;
+    if (onRequestRenameWorkspace && isPhoneLayout()) {
+      onRequestRenameWorkspace(activeWorkspace);
+      return;
+    }
     setDraftTitle(displayedTitle);
     setIsEditingTitle(true);
   };

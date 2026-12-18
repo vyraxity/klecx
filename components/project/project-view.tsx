@@ -81,6 +81,7 @@ import { api } from "@/lib/api/client";
 import type { GateReason } from "@/lib/entitlements/shared";
 import { useUiStore } from "@/lib/stores/ui";
 import { cn } from "@/lib/utils";
+import { focusAndSelect, isPhoneLayout } from "@/lib/layout/phone-layout";
 import {
   PROJECT_VIEW_MODE_KEY,
   PROJECT_WORKSPACES_PAGE_SIZE,
@@ -239,15 +240,23 @@ export function ProjectView({
   // Inline project rename
   const [isEditingTitle, setIsEditingTitle] = React.useState(false);
   const [draftTitle, setDraftTitle] = React.useState(project.name);
+  // Phones (below `md`): the rename happens in a dialog instead (M2).
+  const [renameDialogOpen, setRenameDialogOpen] = React.useState(false);
+  const renameInputRef = React.useRef<HTMLInputElement>(null);
 
   const startRename = () => {
     if (renameGate) return;
     setDraftTitle(project.name);
+    if (isPhoneLayout()) {
+      setRenameDialogOpen(true);
+      return;
+    }
     setIsEditingTitle(true);
   };
 
   const commitRename = async () => {
     setIsEditingTitle(false);
+    setRenameDialogOpen(false);
     const trimmed = draftTitle.trim();
     if (!trimmed || trimmed === project.name) return;
     try {
@@ -1026,6 +1035,50 @@ export function ProjectView({
                 {t("move")}
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Rename the project (phones, M2) */}
+        <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
+          <DialogContent
+            className="max-w-md"
+            data-testid="rename-project-dialog"
+            onOpenAutoFocus={(e) => focusAndSelect(e, renameInputRef.current)}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void commitRename();
+              }}
+              className="space-y-4"
+            >
+              <DialogHeader>
+                <DialogTitle>{t("renameProjectLabel")}</DialogTitle>
+              </DialogHeader>
+              <Input
+                ref={renameInputRef}
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                aria-label={t("renameProjectLabel")}
+                className="text-base"
+                maxLength={120}
+              />
+              <DialogFooter className="gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setRenameDialogOpen(false)}
+                >
+                  {tCommon("cancel")}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={!draftTitle.trim() || updateProject.isPending}
+                >
+                  {tCommon("save")}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 

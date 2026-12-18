@@ -52,6 +52,7 @@ import { UpgradeDialogHost } from "@/components/billing/upgrade-dialog";
 import { ReadAloudDock } from "@/components/speech/read-aloud-dock";
 import { MAIN_CONTENT_ID, SkipLink } from "./skip-link";
 import { topbarPage } from "@/lib/layout/topbar-page";
+import { focusAndSelect } from "@/lib/layout/phone-layout";
 import type {
   AppShellUser,
   SidebarProjectItem,
@@ -327,6 +328,7 @@ export function AppShell({
   const [createProjectOpen, setCreateProjectOpen] = React.useState(false);
   const [isMutating, setIsMutating] = React.useState(false);
 
+  const renameInputRef = React.useRef<HTMLInputElement | null>(null);
   const renameForm = useForm<UpdateWorkspaceInput>({
     resolver: zodResolver(updateWorkspaceSchema),
     defaultValues: { title: "" },
@@ -638,6 +640,10 @@ export function AppShell({
           currentUserId={user.id}
           projects={projects}
           onRenameWorkspace={handleRenameWorkspace}
+          onRequestRenameWorkspace={(ws) => {
+            renameForm.reset({ title: ws.title });
+            setRenamingWorkspace(ws);
+          }}
           onMoveWorkspace={handleMoveWorkspace}
           onArchiveWorkspace={handleArchiveWorkspace}
           onRequestDeleteWorkspace={(ws) => setDeletingWorkspace(ws)}
@@ -682,7 +688,10 @@ export function AppShell({
           if (!open) setRenamingWorkspace(null);
         }}
       >
-        <DialogContent>
+        <DialogContent
+          data-testid="rename-workspace-dialog"
+          onOpenAutoFocus={(e) => focusAndSelect(e, renameInputRef.current)}
+        >
           <Form {...renameForm}>
             <form
               onSubmit={renameForm.handleSubmit(async (values) => {
@@ -706,7 +715,13 @@ export function AppShell({
                       <Input
                         placeholder={tChat("renamePlaceholder")}
                         {...field}
+                        ref={(el) => {
+                          field.ref(el);
+                          renameInputRef.current = el;
+                        }}
                         value={field.value ?? ""}
+                        maxLength={120}
+                        className="max-md:text-base"
                       />
                     </FormControl>
                     <FormMessage />
