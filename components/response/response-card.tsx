@@ -40,6 +40,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -492,6 +495,41 @@ export function ResponseCard({
     setIsEditing(false);
   };
 
+  const exportGateFor = (format: "md" | "pdf" | "docx") =>
+    exportFormatGateReason({
+      format,
+      ownerFormats: workspace?.exportFormats,
+      isOwner: workspace?.role === "OWNER",
+      canExport,
+      markdownNeedsExport: true,
+      exportCapabilityLabel: tExportCaps("export"),
+    });
+
+  // The author (several members) or Klecx: a column beside the card on wide
+  // screens, inline with the model badge on phones (M8).
+  const renderAuthorAvatar = (small: boolean) => {
+    const box = small ? "h-6 w-6 rounded-lg" : "h-8 w-8 rounded-xl";
+    return memberCount > 1 && response.author ? (
+      <Avatar className={cn("border-border border", box)} title={response.author.name}>
+        {response.author.avatarUrl ? (
+          <AvatarImage src={response.author.avatarUrl} alt={response.author.name || tUser("defaultName")} />
+        ) : null}
+        <AvatarFallback className="bg-surface-2 text-xs font-medium">
+          {response.author.name?.charAt(0) || "U"}
+        </AvatarFallback>
+      </Avatar>
+    ) : (
+      <div
+        className={cn(
+          "bg-accent-soft text-accent border-border flex items-center justify-center border shadow-2xs",
+          box,
+        )}
+      >
+        <Sparkles className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />
+      </div>
+    );
+  };
+
   return (
     <div
       id={`response-${response.id}`}
@@ -660,28 +698,18 @@ export function ResponseCard({
       {/* 2. Assistant Answer Card */}
       <div className="flex gap-3 text-start">
         {/* Left Author / Brand Avatar */}
-        <div className="shrink-0 pt-0.5">
-          {memberCount > 1 && response.author ? (
-            <Avatar className="border-border h-8 w-8 rounded-xl border" title={response.author.name}>
-              {response.author.avatarUrl ? (
-                <AvatarImage src={response.author.avatarUrl} alt={response.author.name || tUser("defaultName")} />
-              ) : null}
-              <AvatarFallback className="bg-surface-2 text-xs font-medium">
-                {response.author.name?.charAt(0) || "U"}
-              </AvatarFallback>
-            </Avatar>
-          ) : (
-            <div className="bg-accent-soft text-accent border-border flex h-8 w-8 items-center justify-center rounded-xl border shadow-2xs">
-              <Sparkles className="h-4 w-4" />
-            </div>
-          )}
-        </div>
+        {/* Phones (M8): no column; the avatar sits in the header instead. */}
+        <div className="shrink-0 pt-0.5 max-md:hidden">{renderAuthorAvatar(false)}</div>
 
         {/* Main Response Box */}
-        <div className="border-border text-fg min-w-0 flex-1 space-y-3.5 rounded-2xl p-4 text-sm shadow-2xs sm:p-5 sm:text-base">
+        <div className="border-border text-fg min-w-0 flex-1 space-y-3.5 rounded-2xl p-3 text-sm shadow-2xs sm:p-5 sm:text-base">
           {/* Card Header: Badges & Version Switcher */}
           <div className="border-border/60 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
             <div className="flex flex-wrap items-center gap-2">
+              {/* Phones (M8): the avatar inline with the model badge. */}
+              <span className="md:hidden" data-testid="response-inline-avatar">
+                {renderAuthorAvatar(true)}
+              </span>
               {/* Model Badge */}
               <Badge
                 variant="outline"
@@ -1019,16 +1047,20 @@ export function ResponseCard({
           {/* Card Footer Actions (Desktop & Mobile) */}
           {!isEditing && (
             <TooltipProvider delayDuration={200}>
-              <div className="border-border/50 text-fg-muted flex items-center justify-between border-t pt-2 text-xs">
-                {/* Primary Actions */}
-                <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+              <div
+                data-testid="response-actions"
+                className="border-border/50 text-fg-muted flex items-center justify-between gap-1 border-t pt-2 text-xs"
+              >
+                {/* Primary Actions. Phones (M8): Copy, Regenerate and Read aloud
+                    on one row; Edit and Export move into ⋯. */}
+                <div className="flex min-w-0 flex-nowrap items-center gap-0.5 md:flex-wrap md:gap-1.5">
                   {/* Copy */}
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={handleCopy}
-                    className="text-fg-muted hover:text-fg h-8 px-2.5 text-xs"
+                    className="text-fg-muted hover:text-fg h-8 px-2 text-xs md:px-2.5"
                   >
                     {copied ? (
                       <Check className="text-accent me-1 h-3.5 w-3.5" />
@@ -1051,7 +1083,7 @@ export function ResponseCard({
                           }
                         }}
                         disabled={isRegenerating}
-                        className="text-fg-muted hover:text-fg h-8 px-2.5 text-xs"
+                        className="text-fg-muted hover:text-fg h-8 px-2 text-xs md:px-2.5"
                       >
                         <RotateCcw
                           className={cn(
@@ -1071,7 +1103,7 @@ export function ResponseCard({
                       variant="ghost"
                       size="sm"
                       onClick={() => setIsEditing(true)}
-                      className="text-fg-muted hover:text-fg h-8 px-2.5 text-xs"
+                      className="text-fg-muted hover:text-fg h-8 px-2.5 text-xs max-md:hidden"
                     >
                       <Edit2 className="me-1 h-3.5 w-3.5" />
                       <span>{t("edit")}</span>
@@ -1146,7 +1178,7 @@ export function ResponseCard({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="text-fg-muted hover:text-fg h-8 px-2.5 text-xs"
+                          className="text-fg-muted hover:text-fg h-8 px-2.5 text-xs max-md:hidden"
                         >
                           <FileDown className="me-1 h-3.5 w-3.5" />
                           <span>{t("export")}</span>
@@ -1158,14 +1190,7 @@ export function ResponseCard({
                             key={format}
                             side="right"
                             className="flex w-full"
-                            reason={exportFormatGateReason({
-                              format,
-                              ownerFormats: workspace?.exportFormats,
-                              isOwner: workspace?.role === "OWNER",
-                              canExport,
-                              markdownNeedsExport: true,
-                              exportCapabilityLabel: tExportCaps("export"),
-                            })}
+                            reason={exportGateFor(format)}
                           >
                             <DropdownMenuItem asChild className="w-full cursor-pointer">
                               <a
@@ -1222,6 +1247,47 @@ export function ResponseCard({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
+                      {/* Phones (M8): Edit and Export live here. */}
+                      {!isImageResponse && (
+                        <DropdownMenuItem
+                          onClick={() => setIsEditing(true)}
+                          className="cursor-pointer md:hidden"
+                          data-testid="menu-edit-response"
+                        >
+                          <Edit2 className="me-2 h-4 w-4" />
+                          <span>{t("edit")}</span>
+                        </DropdownMenuItem>
+                      )}
+                      {!isImageResponse && (
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger
+                            className="cursor-pointer md:hidden"
+                            data-testid="menu-export-response"
+                          >
+                            <FileDown className="me-2 h-4 w-4" />
+                            <span>{t("export")}</span>
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent className="w-44">
+                            {(["md", "pdf", "docx"] as const).map((format) => (
+                              <Gated
+                                key={format}
+                                side="left"
+                                className="flex w-full"
+                                reason={exportGateFor(format)}
+                              >
+                                <DropdownMenuItem asChild className="w-full cursor-pointer">
+                                  <a
+                                    href={`/api/v1/responses/${response.id}/export?format=${format}&view=${viewMode}`}
+                                    download
+                                  >
+                                    <span>{tExportFormats(format)}</span>
+                                  </a>
+                                </DropdownMenuItem>
+                              </Gated>
+                            ))}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      )}
                       <DropdownMenuItem
                         onClick={handleCopyLink}
                         className="cursor-pointer"

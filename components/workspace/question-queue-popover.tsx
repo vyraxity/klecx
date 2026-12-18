@@ -276,19 +276,20 @@ function QuestionQueuePopoverInner({
               : tQueue("ariaDefault")
           }
           className={cn(
-            "relative flex h-7 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer border",
+            "relative flex h-7 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer border",
             queuedCount > 0
               ? "bg-accent/10 border-accent/30 text-accent hover:bg-accent/20"
               : "bg-surface-2 border-border/50 text-muted hover:text-fg hover:bg-surface-3",
             className
           )}
         >
-          <Layers className="h-3.5 w-3.5 me-1" strokeWidth={1.5} />
-          <span>{tQueue("buttonLabel")}</span>
+          {/* Phones (M8): the icon alone; the label stays for screen readers. */}
+          <Layers className="h-3.5 w-3.5 md:me-1" strokeWidth={1.5} />
+          <span className="max-md:sr-only">{tQueue("buttonLabel")}</span>
           {queuedCount > 0 && (
             <span
               data-testid="composer-queue-badge"
-              className="ms-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg shadow-xs"
+              className="ms-1 md:ms-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg shadow-xs"
             >
               {queuedCount}
             </span>

@@ -1146,6 +1146,8 @@
     "greetingDefault": "Te damos la bienvenida a Klecx, {name}",
     "composerPlaceholder": "¿Qué te gustaría explorar, redactar o crear hoy?",
     "composerImagePlaceholder": "Describe la imagen o concepto visual que deseas generar...",
+    "composerPlaceholderShort": "Pregunta lo que quieras…",
+    "composerImagePlaceholderShort": "Describe una imagen…",
     "continueWhereYouLeftOff": "Continúa donde lo dejaste",
     "starterLibrary": "Biblioteca de plantillas",
     "starterLibrarySubtitle": "Elige una plantilla lista para usar e impulsa tu sesión de trabajo.",
@@ -2634,14 +2636,17 @@
   "Models": {
     "text-economy": {
       "name": "Rápido y Eficiente",
+      "shortName": "Rápido",
       "description": "Respuestas rápidas para preguntas cotidianas, lluvia de ideas y resúmenes."
     },
     "text-standard": {
       "name": "Razonamiento Estándar",
+      "shortName": "Estándar",
       "description": "Pensamiento profundo y razonamiento en varios pasos para investigación y código complejos."
     },
     "image-standard": {
       "name": "Estudio de Imágenes",
+      "shortName": "Imagen",
       "description": "Síntesis de imágenes de alta resolución a partir de descripciones en lenguaje natural."
     },
     "audio-transcribe": {
