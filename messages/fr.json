@@ -2205,7 +2205,8 @@
       "types": {
         "cookie": "Cookie",
         "localStorage": "Stockage local",
-        "sessionStorage": "Stockage de session"
+        "sessionStorage": "Stockage de session",
+        "cacheStorage": "Cache du navigateur"
       },
       "categories": {
         "essential": "Essentiel",
@@ -2215,7 +2216,8 @@
         "sessionRolling": "30 jours, renouvelés tant que vous utilisez Klecx",
         "oneYear": "1 an",
         "untilCleared": "Jusqu'à ce que vous l'effaciez",
-        "tab": "Jusqu'à la fermeture de l'onglet"
+        "tab": "Jusqu'à la fermeture de l'onglet",
+        "untilNewVersion": "Jusqu’à la prochaine version de Klecx ; les fichiers du programme sont supprimés à la déconnexion"
       },
       "purposes": {
         "session": "Garde votre session ouverte.",
@@ -2230,7 +2232,9 @@
         "usernamePrompt": "Évite d'afficher deux fois dans une même visite la demande de nom d'utilisateur.",
         "cookieNotice": "Mémorise que vous avez vu l'avis sur les cookies.",
         "localeSuggestion": "Retient votre réponse à la suggestion de passer à la langue de votre pays, pour ne plus l'afficher.",
-        "signedInHint": "Indique à nos pages publiques que vous êtes connecté, pour qu'elles affichent un bouton vers vos espaces de travail. Il ne contient aucune information sur votre compte."
+        "signedInHint": "Indique à nos pages publiques que vous êtes connecté, pour qu'elles affichent un bouton vers vos espaces de travail. Il ne contient aucune information sur votre compte.",
+        "appFiles": "Les fichiers du programme Klecx, ses icônes et la page hors connexion, conservés sur cet appareil pour que Klecx démarre plus vite et puisse vous indiquer que vous êtes hors connexion. Rien de votre compte n’y est stocké.",
+        "installOffer": "Mémorise le nombre de vos visites et votre réponse à la proposition d’installer Klecx, pour qu’elle ne s’affiche qu’une fois au plus et jamais lors de votre première visite."
       }
     }
   },
@@ -2409,7 +2413,8 @@
       "message": "Vous êtes actuellement hors ligne. Vérifiez votre connexion internet.",
       "reconnecting": "Reconnexion en cours...",
       "retryButton": "Réessayer la connexion",
-      "dismiss": "Ignorer"
+      "dismiss": "Ignorer",
+      "tryAgain": "Réessayer"
     },
     "api": {
       "generic": "Une erreur inattendue est survenue. Veuillez réessayer.",
@@ -4030,5 +4035,16 @@
   "FeaturePause": {
     "aiTitle": "L'IA est en pause pour un moment.",
     "aiText": "Les nouvelles réponses, questions, relectures et la saisie vocale sont indisponibles pour le moment. Vous pouvez toujours lire, commenter et télécharger."
+  },
+  "Pwa": {
+    "updateReady": "Une nouvelle version de Klecx est disponible.",
+    "reload": "Recharger",
+    "installTitle": "Installer Klecx",
+    "installBody": "Ouvrez Klecx depuis votre écran d’accueil ou votre bureau, dans sa propre fenêtre.",
+    "install": "Installer",
+    "notNow": "Plus tard",
+    "iosTitle": "Ajoutez Klecx à votre écran d’accueil",
+    "iosBody": "Touchez Partager, puis Sur l’écran d’accueil, pour ouvrir Klecx comme une app.",
+    "gotIt": "Compris"
   }
 }

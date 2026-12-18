@@ -5,6 +5,7 @@ import "@/lib/security/zod-browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUiStore } from "@/lib/stores/ui";
 import { useGenerationStore } from "@/lib/stores/generation";
+import { clearServiceWorkerCaches } from "@/lib/pwa/caches";
 
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({
@@ -30,6 +31,8 @@ export function clearAllClientCaches(client?: QueryClient | null): void {
   useUiStore.getState().clearAllDrafts();
   useUiStore.getState().resetTransientUi();
   useGenerationStore.getState().clearAllStreams();
+  // Mobile Step M6: the service worker's runtime caches (build files, icons).
+  void clearServiceWorkerCaches();
 }
 
 export interface QueryProviderProps {

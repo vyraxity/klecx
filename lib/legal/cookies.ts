@@ -9,7 +9,7 @@
  * marketing) also needs a consent banner first; see F5.6.
  */
 
-export type StorageKind = "cookie" | "localStorage" | "sessionStorage";
+export type StorageKind = "cookie" | "localStorage" | "sessionStorage" | "cacheStorage";
 export type StorageCategory = "essential" | "preference";
 
 export interface StorageItem {
@@ -56,4 +56,16 @@ export const STORAGE_ITEMS: StorageItem[] = [
   { names: ["klecx-project-view-mode"], kind: "localStorage", category: "preference", purpose: "projectView", duration: "untilCleared" },
   { names: ["klecx-document-drafts-v1"], kind: "sessionStorage", category: "preference", purpose: "documentDrafts", duration: "tab" },
   { names: ["klecx_username_prompted"], kind: "sessionStorage", category: "preference", purpose: "usernamePrompt", duration: "tab" },
+  // Mobile Step M6: when to offer installing Klecx (lib/pwa/install-prompt.ts).
+  { names: ["klecx-install-visits", "klecx-install-done"], kind: "localStorage", category: "preference", purpose: "installOffer", duration: "untilCleared" },
+  { names: ["klecx-install-session-counted"], kind: "sessionStorage", category: "preference", purpose: "installOffer", duration: "tab" },
+  // Mobile Step M6: the service worker's caches (lib/pwa/sw-policy.ts); the
+  // precache is Serwist's own name.
+  {
+    names: ["klecx-static", "klecx-icons", "serwist-precache-v2"],
+    kind: "cacheStorage",
+    category: "essential",
+    purpose: "appFiles",
+    duration: "untilNewVersion",
+  },
 ];

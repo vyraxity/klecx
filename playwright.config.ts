@@ -31,6 +31,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
     locale: "en-US",
     timezoneId: "UTC",
+    // Mobile Step M6: requests a service worker answers bypass page.route()
+    // and would mix one journey's cache into the next; only journey 22
+    // (the service worker's own) lets it run.
+    serviceWorkers: "block",
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions } },

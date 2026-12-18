@@ -132,7 +132,12 @@ describe("F5.5 — legal pages", () => {
     roots.forEach((r) => walk(path.join(process.cwd(), r)));
     const code = files.map((f) => fs.readFileSync(f, "utf8")).join("\n");
     // Better Auth builds its cookie names from these parts at runtime.
-    const builtByLibrary = new Set(["better-auth.session_token", "__Secure-better-auth.session_token"]);
+    const builtByLibrary = new Set([
+      "better-auth.session_token",
+      "__Secure-better-auth.session_token",
+      // Mobile Step M6: Serwist names its precache (plus the scope) itself.
+      "serwist-precache-v2",
+    ]);
     for (const item of STORAGE_ITEMS) {
       for (const name of item.names) {
         if (builtByLibrary.has(name)) continue;

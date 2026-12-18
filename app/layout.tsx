@@ -22,6 +22,7 @@ import {
 } from "@/lib/theme";
 import { Toaster } from "@/components/ui/sonner";
 import { OfflineBanner } from "@/components/offline/offline-banner";
+import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { CookieNotice } from "@/components/legal/cookie-notice";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
@@ -165,6 +166,7 @@ export default async function RootLayout({
                   saveToAccount={Boolean(actor)}
                 >
                   <OfflineBanner />
+                  <ServiceWorkerRegistration />
                   {localeSuggestion && (
                     <LocaleSuggestionBanner
                       suggestion={localeSuggestion}
