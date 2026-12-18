@@ -367,7 +367,15 @@
       "support": "Assistance",
       "usage": "Utilisation",
       "voice": "Voix",
-      "deleted": "Supprimés et archivés"
+      "deleted": "Supprimés et archivés",
+      "backToList": "Tous les paramètres",
+      "groups": {
+        "account": "Compte",
+        "preferences": "Préférences",
+        "plan": "Forfait et utilisation",
+        "data": "Données",
+        "help": "Aide"
+      }
     },
     "errors": {
       "pageTitle": "Impossible de charger cette page",

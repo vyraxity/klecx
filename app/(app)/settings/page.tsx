@@ -1,7 +1,11 @@
-import { redirect } from "next/navigation";
-import { SETTINGS_HOME } from "@/lib/settings/nav";
+import { SettingsPhoneList } from "@/components/settings/settings-phone-nav";
 
-/** Step 9.1: `/settings` opens the first page (Profile). */
+/**
+ * `/settings`: on a phone, the list of Settings pages (mobile step M7); from
+ * `md` up it moves on to Profile, as it did since Step 9.1 (the side nav is
+ * already there). It can't redirect on the server: the server doesn't know the
+ * screen's width.
+ */
 export default function SettingsIndexPage() {
-  redirect(SETTINGS_HOME);
+  return <SettingsPhoneList />;
 }

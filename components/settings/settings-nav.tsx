@@ -28,7 +28,7 @@ import {
   type SettingsPage,
 } from "@/lib/settings/nav";
 
-const ICONS: Record<SettingsPage, LucideIcon> = {
+export const SETTINGS_ICONS: Record<SettingsPage, LucideIcon> = {
   profile: User,
   security: Shield,
   sessions: Laptop,
@@ -44,8 +44,11 @@ const ICONS: Record<SettingsPage, LucideIcon> = {
 };
 
 /**
- * Step 9.1: Settings navigation. A vertical list from `md` up; below it a row
- * of tabs that scrolls sideways (the active one is scrolled into view).
+ * Step 9.1: Settings navigation, a vertical list beside the page from `md` up.
+ * Below `md` it is hidden (mobile step M7): `/settings` is the list of pages
+ * there (`SettingsPhoneList`) and each page has a back link to it
+ * (`SettingsBackLink`), instead of a row of tabs that scrolled sideways.
+ * It stays mounted on phones because it also sets the top bar's title.
  */
 export function SettingsNav() {
   const t = useTranslations("Settings.nav");
@@ -65,21 +68,21 @@ export function SettingsNav() {
   }, [active]);
 
   return (
-    // Desktop: stays at the top of the settings scroll area while a long page
-    // scrolls (top-10 matches the layout's md:py-10). Mobile: tabs above the page.
+    // Stays at the top of the settings scroll area while a long page scrolls
+    // (top-10 matches the layout's md:py-10).
     <nav
       aria-label={t("label")}
-      className="md:sticky md:top-10 md:max-h-[calc(100dvh-10rem)] md:w-52 md:shrink-0 md:self-start md:overflow-y-auto"
+      className="hidden md:block md:sticky md:top-10 md:max-h-[calc(100dvh-10rem)] md:w-52 md:shrink-0 md:self-start md:overflow-y-auto"
     >
       <ul
-        className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0"
+        className="flex flex-col gap-1"
         data-testid="settings-nav"
       >
         {SETTINGS_PAGES.map((page) => {
-          const Icon = ICONS[page];
+          const Icon = SETTINGS_ICONS[page];
           const isActive = page === active;
           return (
-            <li key={page} className="shrink-0">
+            <li key={page}>
               <Link
                 ref={isActive ? activeRef : undefined}
                 href={settingsHref(page)}

@@ -135,7 +135,9 @@ export function UsageView({ userId }: { userId: string }) {
                 </p>
               </div>
               {period === "current" && (
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                // Phones (M7): the list wraps under the big number and spans the card,
+                // label at the start and value at the end, instead of a half-width column.
+                <dl className="grid w-full grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-xs sm:w-auto" data-testid="usage-allowance-details">
                   <dt className="text-muted">{t("allowance.remaining")}</dt>
                   <dd className="text-end font-semibold text-fg tabular-nums">{format.number(s.remaining)}</dd>
                   {s.topup > 0 && (

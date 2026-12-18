@@ -367,7 +367,15 @@
       "support": "Soporte",
       "usage": "Uso",
       "voice": "Voz",
-      "deleted": "Eliminados y archivados"
+      "deleted": "Eliminados y archivados",
+      "backToList": "Toda la configuración",
+      "groups": {
+        "account": "Cuenta",
+        "preferences": "Preferencias",
+        "plan": "Plan y uso",
+        "data": "Datos",
+        "help": "Ayuda"
+      }
     },
     "errors": {
       "pageTitle": "No se pudo cargar esta página",
