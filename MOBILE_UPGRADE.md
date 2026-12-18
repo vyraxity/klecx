@@ -128,7 +128,22 @@ In order of expected effect. Measure before and after each with `npm run analyze
 
 ## 4. Testing
 
-- **Lighthouse Mobile in CI:** add a mobile run (Lighthouse's default mobile settings) to `scripts/lighthouse.mjs` next to the desktop one, first as a report only, then with the targets above.
+- **Lighthouse Mobile in CI** (Step M4, done 2026-12-18): `npm run lighthouse` measures the same eight pages a second time with Lighthouse's default mobile settings, after the desktop checks (`npm run lighthouse -- --phone` for the phone report alone, `--desktop` for the checks alone). **Report only:** a table in the log, `.lighthouseci/reports/phone-summary.md` (in the `lighthouse-reports` artifact) and the job summary of the `lighthouse` job in `e2e.yml`, each page marked against the targets above, but nothing fails yet (`scripts/lib/lighthouse-phone.mjs`, `PHONE_TARGETS`). Step M14 turns the targets into failures.
+
+  **Baseline** (2026-12-18, `dev` @ 96a5ada, test build in a cloud session, median of 3):
+
+  | Page | Performance | Accessibility | FCP | LCP | TBT | CLS | Speed Index | Targets |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `/` | 89 | 96 | 1.5 s | 1.5 s | 439 ms | 0.000 | 1.5 s | met |
+  | `/pricing` | 88 | 96 | 1.5 s | 1.5 s | 444 ms | 0.000 | 1.5 s | met |
+  | `/features` | 89 | 96 | 1.5 s | 1.5 s | 432 ms | 0.000 | 1.5 s | met |
+  | `/help` | 92 | 100 | 1.5 s | 1.5 s | 330 ms | 0.001 | 1.5 s | met |
+  | `/auth/login` | **66** | 100 | 1.4 s | **5.4 s** | 536 ms | 0.000 | 1.4 s | performance < 80 |
+  | `/workspaces` | 90 | 100 | 1.2 s | 2.0 s | 365 ms | 0.001 | 1.2 s | met |
+  | `/settings/profile` | 92 | 100 | 1.2 s | 1.9 s | 336 ms | 0.000 | 1.2 s | met |
+  | `/settings/usage` | 80 | 100 | 1.2 s | 2.0 s | 481 ms | **0.161** | 1.2 s | CLS ≥ 0.1 |
+
+  **Read it next to §1, not instead of it.** The test build is lighter than `dev.klecx.com` (no Sentry, fake AI and storage, the server on the same machine, an empty account), so it scores well above what the owner measured there (e.g. `/workspaces` 90 here, 64 on the preview; TBT 0.3–0.5 s here, 0.9–2 s there). What it is good for is **catching a change for the worse** from one run to the next and the problems that show even here: the sign-in page's **LCP of 5.4 s** (its largest element appears late on a phone; Step M13 should look at it) and the usage page's **layout shift** (§2.4, Step M12). Real phones: §4's real-user numbers. Shared CI machines vary by a few points: compare trends, not single runs.
 - **Real devices:** an Android phone (Chrome) and an iPhone (Safari), installed and not installed: sign up, first answer, annotations by touch, read-aloud, upload from the camera roll, Plan & billing → checkout → back.
 - **Real-user numbers:** lab scores vary with the machine (see `docs/performance.md`); real visitors' numbers (Vercel Speed Insights or Sentry's web vitals, Privacy Policy updated if added) show what phones actually get.
 - **DevTools → Application → Manifest / Service workers:** installability, icons, offline behaviour.
