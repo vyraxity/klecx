@@ -143,6 +143,34 @@ export const adminAlertDto = z.object({
   occurrences: z.number(),
 });
 export const adminAlertListDto = z.array(adminAlertDto);
+
+/** Backoffice Step 6.3: the alerts inbox. */
+export const adminAlertItemDto = z.object({
+  id: z.string(),
+  key: z.string(),
+  kind: z.string(),
+  severity: z.string(),
+  values: alertValues,
+  state: z.enum(["open", "acknowledged", "snoozed", "cleared"]),
+  firstSeenAt: iso,
+  lastSeenAt: iso,
+  lastSentAt: iso.nullable(),
+  occurrences: z.number(),
+  clearedAt: iso.nullable(),
+  acknowledgedAt: iso.nullable(),
+  acknowledgedByAdminId: z.string().nullable(),
+  ackNote: z.string().nullable(),
+  snoozedUntil: iso.nullable(),
+  snoozedByAdminId: z.string().nullable(),
+  snoozeReason: z.string().nullable(),
+});
+export const adminAlertInboxDto = z.object({
+  items: z.array(adminAlertItemDto),
+  nextCursor: z.string().nullable(),
+  counts: z.object({ open: z.number(), acknowledged: z.number(), snoozed: z.number(), cleared: z.number() }),
+});
+export const adminAcknowledgeAlertDto = z.object({ alert: adminAlertItemDto, changed: z.boolean() });
+export const adminSnoozeAlertDto = z.object({ alert: adminAlertItemDto });
 export const adminAlertRunDto = z.object({
   checkedAt: iso,
   firing: z.array(z.object({ key: z.string(), kind: z.string(), severity: z.string(), values: alertValues })),
@@ -273,6 +301,53 @@ export const adminMetricsDto = z.object({
   }),
   funnel: z.object({ signups: z.number(), verified: z.number(), firstGeneration: z.number(), paid: z.number() }),
   limitHits: z.record(z.string(), z.object({ people: z.number(), hits: z.number() })),
+});
+
+export const ADMIN_LIMIT_KINDS = [
+  "DAILY_CREDIT_CAP",
+  "CONCURRENCY",
+  "SEARCH_CAP",
+  "VOICE_CAP",
+  "READ_ALOUD_CAP",
+] as const;
+
+export const adminLimitHitItemDto = z.object({
+  id: z.string(),
+  userId: z.string(),
+  userName: z.string().nullable(),
+  userEmail: z.string().nullable(),
+  userEmailMasked: z.boolean(),
+  plan: z.string(),
+  kind: z.string(),
+  day: z.string(),
+  count: z.number(),
+  firstAt: iso,
+  lastAt: iso,
+});
+
+export const adminLimitHitTopAccountDto = z.object({
+  userId: z.string(),
+  userName: z.string().nullable(),
+  userEmail: z.string().nullable(),
+  userEmailMasked: z.boolean(),
+  plan: z.string(),
+  totalHits: z.number(),
+  daysHit: z.number(),
+  kinds: z.array(z.string()),
+  lastAt: iso,
+});
+
+export const adminLimitHitsDto = z.object({
+  range: z.object({ from: iso, to: iso }),
+  items: z.array(adminLimitHitItemDto),
+  topAccounts: z.array(adminLimitHitTopAccountDto),
+  totals: z.object({
+    hits: z.number(),
+    people: z.number(),
+    rows: z.number(),
+  }),
+  nextCursor: z.string().nullable(),
+  hasPii: z.boolean(),
 });
 
 export const adminRouteMethodDto = z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]);
