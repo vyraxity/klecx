@@ -143,7 +143,7 @@ export interface PreparedReadAloud {
   voiceId: string | null;
   speed: number;
   truncated: boolean;
-  segments: { index: number; text: string; chars: number; cached: boolean }[];
+  segments: { index: number; text: string; chars: number; cached: boolean; key: string | null }[];
 }
 
 /** Step 1: the segments to read (and, for natural voices, which are already cached). */
@@ -171,6 +171,7 @@ export async function prepareReadAloud(
         text,
         chars: text.length,
         cached: cachedKeys.has(keys[index]!),
+        key: keys[index]!,
       })),
     };
   }
@@ -179,7 +180,7 @@ export async function prepareReadAloud(
     voiceId,
     speed: voice.speed,
     truncated,
-    segments: segments.map((text, index) => ({ index, text, chars: text.length, cached: false })),
+    segments: segments.map((text, index) => ({ index, text, chars: text.length, cached: false, key: null })),
   };
 }
 
@@ -251,6 +252,7 @@ export interface SegmentAudio {
   seconds: number;
   cached: boolean;
   credits: number;
+  key: string;
 }
 
 /** Step 2: the audio of one segment (cached, or synthesized and billed now). */
@@ -278,7 +280,7 @@ export async function synthesizeReadAloudSegment(
   const hit = await db.speechCache.findUnique({ where: { key } });
   if (hit) {
     await db.speechCache.update({ where: { key }, data: { lastUsedAt: new Date() } });
-    return { url: await signedUrl(hit.storageId, hit.mime), seconds: hit.seconds, cached: true, credits: 0 };
+    return { url: await signedUrl(hit.storageId, hit.mime), seconds: hit.seconds, cached: true, credits: 0, key };
   }
 
   // Not cached: a new AI call, so the kill switch and the natural-voice switch apply
@@ -342,7 +344,7 @@ export async function synthesizeReadAloudSegment(
       },
     });
     await recordAiCostSafe(generationId);
-    return { url: await signedUrl(cache.storageId, cache.mime), seconds, cached: false, credits };
+    return { url: await signedUrl(cache.storageId, cache.mime), seconds, cached: false, credits, key };
   } catch (err) {
     await release(account.id, generationId, `rel_speech_${generationId}`).catch(() => undefined);
     await db.generation

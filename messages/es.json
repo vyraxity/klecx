@@ -2593,7 +2593,10 @@
       "invalid_hours": "Elige un número de horas dentro del rango permitido.",
       "subscription_replaced": "La persona tiene ahora otra suscripción. Descarta esta diferencia.",
       "missing_at_provider": "El proveedor de pagos no tiene esa suscripción.",
-      "unknown_provider_status": "El proveedor de pagos indica un estado que no se puede aplicar."
+      "unknown_provider_status": "El proveedor de pagos indica un estado que no se puede aplicar.",
+      "invalid_cache_key": "Indica una clave válida de caché de lectura en voz alta.",
+      "speech_cache_not_found": "No se encontró esta entrada en la caché de lectura en voz alta.",
+      "storage_delete_failed": "No se pudo eliminar el archivo de audio en caché del almacenamiento. Inténtalo de nuevo."
     }
   },
   "Gates": {
@@ -4004,7 +4007,11 @@
     "statusReading": "Leyendo en voz alta",
     "statusResumed": "Lectura reanudada",
     "statusPaused": "Lectura en pausa",
-    "statusStopped": "Lectura detenida"
+    "statusStopped": "Lectura detenida",
+    "copyDiagnosticId": "Copiar identificador de diagnóstico",
+    "diagnosticIdCopied": "Identificador de diagnóstico copiado",
+    "diagnosticIdCopyError": "No se pudo copiar el identificador de diagnóstico",
+    "diagnosticIdLabel": "Identificador de diagnóstico: {id}"
   },
   "AccountRestore": {
     "title": "Restaurar tu cuenta",

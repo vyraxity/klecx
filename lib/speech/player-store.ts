@@ -20,6 +20,7 @@ export type FallbackReason = "unavailable" | "daily_limit" | "plan";
 interface Segment {
   index: number;
   text: string;
+  key?: string | null;
 }
 
 interface PlayerState {
@@ -33,6 +34,14 @@ interface PlayerState {
   /** Set when the player switched to the browser voice; the UI says why once. */
   fallback: FallbackReason | null;
   error: string | null;
+  /**
+   * Backoffice Step 6.5: the `speech_cache.key` of the current natural-voice
+   * segment (or of a natural-voice segment that failed and fell back), so a
+   * person can copy it for support without the cache storing text.
+   */
+  diagnosticId: string | null;
+  /** Diagnostic id attached to the latest fallback or playback error. */
+  errorDiagnosticId: string | null;
   start: (target: SpeechTarget) => Promise<void>;
   pause: () => void;
   resume: () => void;
@@ -59,7 +68,8 @@ const prefetched = new Map<number, Promise<string>>();
 class SpeechHttpError extends Error {
   constructor(
     public status: number,
-    public code: string
+    public code: string,
+    public requestId: string | null = null
   ) {
     super(code);
   }
@@ -73,7 +83,10 @@ async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Pr
     signal,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new SpeechHttpError(res.status, json?.error?.code ?? `http_${res.status}`);
+  if (!res.ok) {
+    const requestId = typeof json?.error?.requestId === "string" ? json.error.requestId : null;
+    throw new SpeechHttpError(res.status, json?.error?.code ?? `http_${res.status}`, requestId);
+  }
   return json?.data as T;
 }
 
@@ -82,12 +95,15 @@ function fetchSegment(index: number): Promise<string> {
   if (existing) return existing;
   const controller = new AbortController();
   controllers.add(controller);
-  const p = postJson<{ url: string }>(
+  const p = postJson<{ url: string; key?: string }>(
     "/api/v1/speech/segment",
     { target, index, voiceId: voiceId ?? undefined },
     controller.signal
   )
-    .then((d) => d.url)
+    .then((d) => {
+      if (d.key && segments[index]) segments[index]!.key = d.key;
+      return d.url;
+    })
     .finally(() => controllers.delete(controller));
   prefetched.set(index, p);
   // A failed prefetch is retried when that segment's turn comes.
@@ -98,6 +114,11 @@ function fetchSegment(index: number): Promise<string> {
 function browserVoice(name: string | null): SpeechSynthesisVoice | undefined {
   if (!name || typeof window === "undefined" || !("speechSynthesis" in window)) return undefined;
   return window.speechSynthesis.getVoices().find((v) => v.name === name);
+}
+
+function segmentKey(index: number): string | null {
+  const key = segments[index]?.key;
+  return typeof key === "string" && key.length > 0 ? key : null;
 }
 
 function cleanupPlayback() {
@@ -116,9 +137,16 @@ function cleanupPlayback() {
 }
 
 export const useReadAloud = create<PlayerState>((set, get) => {
-  const finish = () => {
+  const finish = (keepErrorDiagnostic = false) => {
     cleanupPlayback();
-    set({ status: "idle", targetKey: null, index: 0, total: 0 });
+    set((s) => ({
+      status: "idle",
+      targetKey: null,
+      index: 0,
+      total: 0,
+      diagnosticId: null,
+      errorDiagnosticId: keepErrorDiagnostic ? s.errorDiagnosticId : null,
+    }));
   };
 
   const playBrowser = (index: number, mySession: number) => {
@@ -141,13 +169,29 @@ export const useReadAloud = create<PlayerState>((set, get) => {
       if (mySession !== session) return;
       playFrom(index + 1);
     };
-    set({ index, status: "playing" });
+    set((s) => ({
+      index,
+      status: "playing",
+      // Pure browser reading has no server cache key; preserve a failed natural-voice diagnostic id.
+      diagnosticId: s.errorDiagnosticId,
+    }));
     window.speechSynthesis.speak(u);
   };
 
-  const switchToBrowser = (index: number, reason: FallbackReason, mySession: number) => {
+  const switchToBrowser = (
+    index: number,
+    reason: FallbackReason,
+    mySession: number,
+    failedDiagnosticId: string | null = null
+  ) => {
     if (mySession !== session) return;
-    set({ provider: "browser", fallback: reason });
+    const errDiag = reason === "unavailable" ? failedDiagnosticId : null;
+    set({
+      provider: "browser",
+      fallback: reason,
+      diagnosticId: errDiag,
+      errorDiagnosticId: errDiag,
+    });
     voiceId = null;
     playBrowser(index, mySession);
   };
@@ -156,10 +200,11 @@ export const useReadAloud = create<PlayerState>((set, get) => {
     const mySession = session;
     if (index >= segments.length) return finish();
     if (get().provider === "browser") return playBrowser(index, mySession);
-    set({ index, status: "loading" });
+    set({ index, status: "loading", diagnosticId: segmentKey(index) });
     try {
       const url = await fetchSegment(index);
       if (mySession !== session) return;
+      const key = segmentKey(index);
       if (index + 1 < segments.length) void fetchSegment(index + 1).catch(() => undefined);
       audio ??= new Audio();
       audio.src = url;
@@ -168,10 +213,10 @@ export const useReadAloud = create<PlayerState>((set, get) => {
         if (mySession === session) void playFrom(index + 1);
       };
       audio.onerror = () => {
-        if (mySession === session) switchToBrowser(index, "unavailable", mySession);
+        if (mySession === session) switchToBrowser(index, "unavailable", mySession, segmentKey(index));
       };
       await audio.play();
-      if (mySession === session) set({ status: "playing" });
+      if (mySession === session) set({ status: "playing", diagnosticId: key });
     } catch (err) {
       if (mySession !== session) return;
       const code = err instanceof SpeechHttpError ? err.code : "speech_unavailable";
@@ -179,10 +224,13 @@ export const useReadAloud = create<PlayerState>((set, get) => {
         set({ status: "paused" });
         return;
       }
+      const diagId =
+        segmentKey(index) ?? (err instanceof SpeechHttpError ? err.requestId : null);
       switchToBrowser(
         index,
         code === "daily_read_aloud_limit" ? "daily_limit" : code === "plan_upgrade_required" ? "plan" : "unavailable",
-        mySession
+        mySession,
+        diagId
       );
     }
   };
@@ -197,12 +245,23 @@ export const useReadAloud = create<PlayerState>((set, get) => {
     truncated: false,
     fallback: null,
     error: null,
+    diagnosticId: null,
+    errorDiagnosticId: null,
 
     start: async (t) => {
       cleanupPlayback();
       const mySession = session;
       target = t;
-      set({ targetKey: speechTargetKey(t), status: "loading", index: 0, total: 0, fallback: null, error: null });
+      set({
+        targetKey: speechTargetKey(t),
+        status: "loading",
+        index: 0,
+        total: 0,
+        fallback: null,
+        error: null,
+        diagnosticId: null,
+        errorDiagnosticId: null,
+      });
       try {
         const prep = await postJson<{
           provider: VoiceProvider;
@@ -214,13 +273,22 @@ export const useReadAloud = create<PlayerState>((set, get) => {
         if (mySession !== session) return;
         segments = prep.segments;
         voiceId = prep.voiceId;
-        set({ provider: prep.provider, speed: prep.speed, total: prep.segments.length, truncated: prep.truncated });
+        set({
+          provider: prep.provider,
+          speed: prep.speed,
+          total: prep.segments.length,
+          truncated: prep.truncated,
+          diagnosticId: prep.provider === "natural" ? segmentKey(0) : null,
+        });
         if (prep.segments.length === 0) return finish();
         await playFrom(0);
       } catch (err) {
         if (mySession !== session) return;
-        set({ error: err instanceof SpeechHttpError ? err.code : "speech_unavailable" });
-        finish();
+        set({
+          error: err instanceof SpeechHttpError ? err.code : "speech_unavailable",
+          errorDiagnosticId: err instanceof SpeechHttpError ? err.requestId : null,
+        });
+        finish(true);
       }
     },
 
@@ -274,5 +342,15 @@ export function resetReadAloudForTesting() {
   segments = [];
   target = null;
   voiceId = null;
-  useReadAloud.setState({ targetKey: null, status: "idle", index: 0, total: 0, fallback: null, error: null });
+  useReadAloud.setState({
+    targetKey: null,
+    status: "idle",
+    index: 0,
+    total: 0,
+    fallback: null,
+    error: null,
+    diagnosticId: null,
+    errorDiagnosticId: null,
+  });
 }
+

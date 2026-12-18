@@ -2593,7 +2593,10 @@
       "invalid_hours": "Choose a number of hours within the allowed range.",
       "subscription_replaced": "The person has another subscription now. Dismiss this difference instead.",
       "missing_at_provider": "The payment provider has no such subscription.",
-      "unknown_provider_status": "The payment provider reports a status that can't be applied."
+      "unknown_provider_status": "The payment provider reports a status that can't be applied.",
+      "invalid_cache_key": "Enter a valid read-aloud cache key.",
+      "speech_cache_not_found": "This read-aloud cache entry was not found.",
+      "storage_delete_failed": "The cached audio file couldn't be deleted from storage. Try again."
     }
   },
   "Gates": {
@@ -4004,7 +4007,11 @@
     "statusReading": "Reading aloud",
     "statusResumed": "Reading resumed",
     "statusPaused": "Reading paused",
-    "statusStopped": "Reading stopped"
+    "statusStopped": "Reading stopped",
+    "copyDiagnosticId": "Copy diagnostic id",
+    "diagnosticIdCopied": "Diagnostic id copied",
+    "diagnosticIdCopyError": "Couldn't copy diagnostic id",
+    "diagnosticIdLabel": "Diagnostic id: {id}"
   },
   "AccountRestore": {
     "title": "Restore your account",

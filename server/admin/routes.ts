@@ -111,4 +111,7 @@ export const ADMIN_ROUTES: readonly AdminRouteEntry[] = [
   { method: "GET", path: "/api/v1/admin/users/:id/usage/timeseries", permission: "credits.read" },
   { method: "GET", path: "/api/v1/admin/users/:id/usage/by-member", permission: "credits.read" },
   { method: "GET", path: "/api/v1/admin/usage/snapshot", permission: "costs.read" },
+  // Backoffice Step 6.5: read-aloud audio cache.
+  { method: "GET", path: "/api/v1/admin/speech-cache", permission: "speech.manage" },
+  { method: "DELETE", path: "/api/v1/admin/speech-cache/:key", permission: "speech.manage" },
 ];

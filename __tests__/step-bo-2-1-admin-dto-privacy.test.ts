@@ -285,6 +285,22 @@ beforeAll(async () => {
     create: { ownerId: userId, limit: 2, graceEndsAt: new Date(Date.now() + 7 * 86_400_000) },
     update: {},
   });
+  // Step 6.5: a read-aloud cache entry (holds no text).
+  await db.speechCache.upsert({
+    where: { key: `bo21p_speech_${sfx}`.padEnd(64, "0") },
+    create: {
+      key: `bo21p_speech_${sfx}`.padEnd(64, "0"),
+      provider: "natural",
+      modelId: "gemini-3.8-flash-lite-tts",
+      voiceId: "Achird",
+      chars: 42,
+      seconds: 3.1,
+      storageId: `klecx/dev/speech/${`bo21p_speech_${sfx}`.padEnd(64, "0")}`,
+      mime: "audio/mpeg",
+      bytes: 18432,
+    },
+    update: {},
+  });
   // Step 6.4: a job run whose counter is called "messages" (reap-ask-messages): sent as data, never as a key.
   jobRunId = (
     await db.jobRun.create({
@@ -303,6 +319,7 @@ afterAll(async () => {
   await db.jobRun.deleteMany({ where: { id: jobRunId } });
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
+  await db.speechCache.deleteMany({ where: { key: `bo21p_speech_${sfx}`.padEnd(64, "0") } });
   await db.usageLimitHit.deleteMany({ where: { userId } });
   await db.memberLimitGrace.deleteMany({ where: { ownerId: userId } });
   await db.billingEvent.deleteMany({ where: { id: billingEventId } });

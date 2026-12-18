@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Gauge, Loader2, LocateFixed, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
+import { Check, Copy, Gauge, Loader2, LocateFixed, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,6 +21,10 @@ import { scrollBehavior } from "@/lib/a11y/motion";
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 /** 32 px on larger screens, 44 px touch targets on phones. */
 const ICON_BUTTON = "h-8 w-8 min-h-8 rounded-full max-sm:h-11 max-sm:w-11 max-sm:min-h-11";
+
+function shortDiagnosticId(id: string): string {
+  return id.length > 16 ? `${id.slice(0, 12)}…` : id;
+}
 
 /**
  * Step 9.4: the floating read-aloud player (owner, 2026-11-23). Mounted once
@@ -49,8 +53,26 @@ export function ReadAloudDock({ className }: { className?: string }) {
   const error = useReadAloud((s) => s.error);
   const truncated = useReadAloud((s) => s.truncated);
   const targetKey = useReadAloud((s) => s.targetKey);
+  const diagnosticId = useReadAloud((s) => s.diagnosticId);
+  const errorDiagnosticId = useReadAloud((s) => s.errorDiagnosticId);
   const { pause, resume, stop, skip, setSpeed } = useReadAloud.getState();
   const shown = status !== "idle";
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+
+  const copyDiagnosticId = React.useCallback(
+    async (id: string) => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
+        await navigator.clipboard.writeText(id);
+        setCopiedId(id);
+        const notify = (toast as { success?: typeof toast.info }).success ?? toast.info;
+        notify(t("diagnosticIdCopied"));
+      } catch {
+        toast.error(t("diagnosticIdCopyError"));
+      }
+    },
+    [t]
+  );
 
   const groupRef = React.useRef<HTMLDivElement>(null);
   const playPauseRef = React.useRef<HTMLButtonElement>(null);
@@ -70,15 +92,29 @@ export function ReadAloudDock({ className }: { className?: string }) {
   const lastNotice = React.useRef<string | null>(null);
   React.useEffect(() => {
     const notice = fallback ? `f:${fallback}` : error ? `e:${error}` : truncated ? "truncated" : null;
-    const id = `${targetKey ?? ""}|${notice ?? ""}`;
+    const id = `${targetKey ?? ""}|${notice ?? ""}|${errorDiagnosticId ?? ""}`;
     if (!notice || id === lastNotice.current) return;
     lastNotice.current = id;
+    const diagToastOpts = errorDiagnosticId
+      ? {
+          description: t("diagnosticIdLabel", { id: shortDiagnosticId(errorDiagnosticId) }),
+          action: {
+            label: t("copyDiagnosticId"),
+            onClick: () => void copyDiagnosticId(errorDiagnosticId),
+          },
+        }
+      : undefined;
     if (fallback === "daily_limit") toast.info(t("fallbackDailyLimit"));
     else if (fallback === "plan") toast.info(t("fallbackPlan"));
-    else if (fallback === "unavailable") toast.info(t("fallbackUnavailable"));
-    else if (error) toast.error(error === "unsupported" ? t("unsupported") : t("error"));
-    else if (truncated) toast.info(t("truncated"));
-  }, [targetKey, fallback, error, truncated, t]);
+    else if (fallback === "unavailable") {
+      if (diagToastOpts) toast.info(t("fallbackUnavailable"), diagToastOpts);
+      else toast.info(t("fallbackUnavailable"));
+    } else if (error) {
+      if (error === "unsupported") toast.error(t("unsupported"));
+      else if (diagToastOpts) toast.error(t("error"), diagToastOpts);
+      else toast.error(t("error"));
+    } else if (truncated) toast.info(t("truncated"));
+  }, [targetKey, fallback, error, truncated, errorDiagnosticId, copyDiagnosticId, t]);
 
   // What the status region says: only on a change of state (set while
   // rendering, React's pattern for state derived from a change).
@@ -187,6 +223,25 @@ export function ReadAloudDock({ className }: { className?: string }) {
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {diagnosticId ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cn(ICON_BUTTON, errorDiagnosticId && "text-warning")}
+            onClick={() => void copyDiagnosticId(diagnosticId)}
+            aria-label={t("copyDiagnosticId")}
+            title={t("copyDiagnosticId")}
+            data-testid="read-aloud-copy-diagnostic"
+            data-diagnostic-id={diagnosticId}
+          >
+            {copiedId === diagnosticId ? (
+              <Check className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden />
+            )}
+          </Button>
+        ) : null}
         <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} onClick={stop} aria-label={t("stop")} title={t("stop")}>
           <Square className="h-3.5 w-3.5" aria-hidden />
         </Button>
@@ -198,3 +253,4 @@ export function ReadAloudDock({ className }: { className?: string }) {
     </>
   );
 }
+
