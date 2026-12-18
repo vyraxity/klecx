@@ -8,7 +8,7 @@ How Klecx tells you about problems — and about money leaking — before people
 | Code errors (server and browser) with the request id | Sentry (when configured) | `instrumentation*.ts`, `sentry.*.config.ts`, `lib/monitoring/sentry-options.ts` |
 | Is the site up? | External uptime monitor on `/` and `/api/ready` | `app/api/health`, `app/api/ready` (F5.4) |
 | Business metrics (cost, revenue, latency, funnel…) | `GET /api/v1/admin/metrics?from&to` (admins) | `server/services/metrics.ts` |
-| Alerts (provider errors, costs, webhooks, abuse…) | Email to `ALERTS_EMAIL`; history at `GET /api/v1/admin/alerts` | `server/monitoring/alerts.ts` |
+| Alerts (provider errors, costs, webhooks, abuse…) | Email to `ALERTS_EMAIL`; inbox (acknowledge, snooze) in the backoffice's Operations → Alerts (`GET /api/v1/admin/alerts`, Backoffice Step 6.3) | `server/monitoring/alerts.ts` |
 
 ## Logs
 

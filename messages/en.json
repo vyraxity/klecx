@@ -2587,6 +2587,9 @@
       "payload_unreadable": "The stored billing event can't be read.",
       "grace_changed": "The grace period changed in the meantime. Reload and try again.",
       "drift_resolved": "This difference was already resolved.",
+      "alert_cleared": "This alert has stopped firing.",
+      "alert_changed": "This alert changed in the meantime. Reload and try again.",
+      "invalid_hours": "Choose a number of hours within the allowed range.",
       "subscription_replaced": "The person has another subscription now. Dismiss this difference instead.",
       "missing_at_provider": "The payment provider has no such subscription.",
       "unknown_provider_status": "The payment provider reports a status that can't be applied."
