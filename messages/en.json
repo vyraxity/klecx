@@ -2522,6 +2522,7 @@
       "idempotency_key_required": "This request needs an idempotency key.",
       "idempotency_key_reused": "This idempotency key was already used for another request.",
       "reason_required": "A reason is required.",
+      "confirmation_required": "This job erases data: confirm by typing its name.",
       "not_cancellable": "This subscription can't be cancelled at the end of the period.",
       "subscription_ended": "This subscription has already ended.",
       "subscription_not_active": "Only an active subscription can change plan.",

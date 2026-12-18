@@ -49,7 +49,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** A sample request per route: concrete path and a valid body. */
 function sample(entry: { method: Method; path: string }): { path: string; body?: string } {
-  const p = entry.path.replace(":id", target).replace(":key", "documentReview");
+  const p = entry.path.replace(":id", target).replace(":key", "documentReview").replace(":job", "prune-job-runs");
   if (entry.path.endsWith("/suspend")) return { path: p, body: JSON.stringify({ reason: "spam reports" }) };
   if (entry.path.endsWith("/freeze-credits")) return { path: p, body: JSON.stringify({ reason: "fraud check" }) };
   if (entry.path.endsWith("/purge-deleted")) return { path: p, body: "{}" };

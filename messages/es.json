@@ -2522,6 +2522,7 @@
       "idempotency_key_required": "Esta solicitud necesita una clave de idempotencia.",
       "idempotency_key_reused": "Esta clave de idempotencia ya se usó para otra solicitud.",
       "reason_required": "Indica un motivo.",
+      "confirmation_required": "Este trabajo borra datos: confírmalo escribiendo su nombre.",
       "not_cancellable": "Esta suscripción no se puede cancelar al final del periodo.",
       "subscription_ended": "Esta suscripción ya terminó.",
       "subscription_not_active": "Solo una suscripción activa puede cambiar de plan.",

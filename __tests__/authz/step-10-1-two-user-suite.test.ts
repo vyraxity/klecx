@@ -251,6 +251,10 @@ const ROWS: Row[] = [
   { route: "admin/billing-drifts", method: "GET", expect: [403] },
   { route: "admin/billing-drifts/[id]/resync", method: "POST", params: () => ({ id: A.id }), expect: [403] },
   { route: "admin/billing-drifts/[id]/dismiss", method: "POST", params: () => ({ id: A.id }), body: () => ({ reason: "testing" }), expect: [403] },
+  // Backoffice Step 6.4: background jobs.
+  { route: "admin/jobs", method: "GET", expect: [403] },
+  { route: "admin/jobs/[job]/runs", method: "GET", params: () => ({ job: "prune-job-runs" }), expect: [403] },
+  { route: "admin/jobs/[job]/run", method: "POST", params: () => ({ job: "prune-job-runs" }), body: () => ({}), expect: [403] },
   { route: "admin/metrics", method: "GET", expect: [403] },
   { route: "admin/alerts", method: "GET", expect: [403] },
   { route: "admin/features", method: "GET", expect: [403] },

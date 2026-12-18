@@ -148,6 +148,8 @@ function paramsFor(pattern: string, concrete: string): Record<string, string> {
   return out;
 }
 
+let jobRunId = "";
+
 beforeAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = [key.publicJwk];
   mutableEnv.BACKOFFICE_AUDIENCE = AUDIENCE;
@@ -283,6 +285,12 @@ beforeAll(async () => {
     create: { ownerId: userId, limit: 2, graceEndsAt: new Date(Date.now() + 7 * 86_400_000) },
     update: {},
   });
+  // Step 6.4: a job run whose counter is called "messages" (reap-ask-messages): sent as data, never as a key.
+  jobRunId = (
+    await db.jobRun.create({
+      data: { job: "reap-ask-messages", status: "SUCCEEDED", startedAt: new Date(), finishedAt: new Date(), result: { messages: 1, questions: 0 } },
+    })
+  ).id;
   // Step 6.2: a plan-limit hit row for the seeded user.
   await db.usageLimitHit.upsert({
     where: { userId_kind_day: { userId, kind: "SEARCH_CAP", day: todayUtc } },
@@ -292,6 +300,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.jobRun.deleteMany({ where: { id: jobRunId } });
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
   await db.usageLimitHit.deleteMany({ where: { userId } });
@@ -341,7 +350,7 @@ describe("Backoffice Step 2.1 — admin answers are allow-listed", () => {
           : r.path.includes("/subscriptions/")
             ? subscriptionId
             : userId;
-      let urlPath = r.path.replace(":id", id).replace(":key", "ai");
+      let urlPath = r.path.replace(":id", id).replace(":key", "ai").replace(":job", "reap-ask-messages");
       if (r.path.endsWith("/users/search")) urlPath += `?q=${userId}`;
       if (r.path.endsWith("/users/purged")) urlPath += "?since=2000-01-01T00:00:00.000Z";
       const token = await signTestAdminToken({

@@ -2522,6 +2522,7 @@
       "idempotency_key_required": "Cette requête nécessite une clé d'idempotence.",
       "idempotency_key_reused": "Cette clé d'idempotence a déjà servi pour une autre requête.",
       "reason_required": "Indiquez un motif.",
+      "confirmation_required": "Cette tâche efface des données : confirmez en saisissant son nom.",
       "not_cancellable": "Cet abonnement ne peut pas être résilié à la fin de la période.",
       "subscription_ended": "Cet abonnement est déjà terminé.",
       "subscription_not_active": "Seul un abonnement actif peut changer de forfait.",
