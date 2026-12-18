@@ -4,6 +4,8 @@
 
 This file collects everything that work needs: the measured problems, the fixes, and the mobile/PWA features. Add to it whenever a review or a test finds something mobile-specific; turn items into steps (one PR each) when the work starts.
 
+**The steps, in order, are in §5** (planned 2026-12-18 after a walkthrough of the app on a phone viewport, §1.1, and the owner's three asks: renaming from the top bar, skipping the landing page in the installed app, a splash screen).
+
 ---
 
 ## 1. Where we are (2026-11-27)
@@ -37,6 +39,27 @@ Targets for this work: **Mobile Performance ≥ 80 on marketing and sign-in, ≥
 - **No `viewport` / `theme-color` settings** of our own (Next.js defaults).
 - End-to-end journeys already run on a phone viewport (`mobile` project, `@mobile` tag).
 
+
+### 1.1 Walkthrough on a phone (2026-12-18)
+
+The test-mode build (`npm run e2e:build`), signed in, on an **iPhone 13 viewport (390 × 844)** in Chromium: landing, sign-up, the home composer, an answer, renaming, the drawer, the top bar menu, selecting text → Ask → the thread column, Comments & Asks, Share, the model picker, every Settings page, pricing and help. No page scrolls sideways (checked on `/`, `/pricing`, `/features`, `/help`, `/workspaces`, `/settings/profile|usage|billing`). What needs work:
+
+| # | Where | What a phone user sees | Fix (step in §5) |
+| --- | --- | --- | --- |
+| W1 | Top bar → tap the workspace title (or ⋯ → Rename) | The title turns into an input about **10 characters wide** between the menu button and the icons; the text scrolls inside it, so you can't see what you type. | Rename in a dialog on phones (M2). The sidebar's Rename already opens one (`renamingWorkspace` in `app-shell.tsx`): reuse it. |
+| W2 | Top bar in a workspace | The title is cut to **"Exp…"**: the language pill (🌐 EN ⌄) alone takes a quarter of the bar, next to comments, bell and ⋯. | Language moves to the account menu / Settings on phones; the title gets the room (M6). |
+| W3 | Composer (home and workspace) | Takes **~30 % of the screen** in a workspace: a 3-line box, then attach · mic · "Fast & Efficient (≈ 2 credits per message)" · a second row with "Questions" · then Send alone on a third row. | One row on phones: attach, mic, a short model chip ("Fast", credits in its menu), Questions as an icon, Send; the box starts at one line and grows (M6). |
+| W4 | Composer, rename input, language select | Font sizes **14 px / 14 px / 12 px**: iOS Safari zooms the page in when they get focus, and doesn't zoom back out. | Every input ≥ 16 px below `sm` (M1). |
+| W5 | Answer card | A left column for the Klecx avatar takes **~18 % of the width**; the actions (Copy, Regenerate, Edit, Read aloud, ⋯, Export) wrap onto **three rows** with large gaps. | Avatar inline with the model chip; Copy · Regenerate · Read aloud + ⋯ for the rest, one row (M6). |
+| W6 | Select text → toolbar | Comment / Ask float **over the next lines** of the answer. On a real phone the system's Copy/Look up menu also appears above a selection, so the two fight for the same spot. | On touch: a bar docked above the composer while text is selected (Comment · Ask · Add to queue), the Ask question in a bottom sheet (M7). |
+| W7 | Share, Choose your username, upgrade and confirm dialogs | Centred modals; Share's tabs are cut ("Public Li…"), its member row cuts the username/email. The keyboard will cover the lower half of these on a phone. | Bottom sheets on phones, full width, buttons stuck to the bottom above the keyboard; Share's tabs scroll or become icons (M8). |
+| W8 | Drawer → Search | Shows **"Ctrl K"**, meaningless on a phone. | Hide shortcut hints on touch devices (`(hover: none)`) (M1). |
+| W9 | Settings | The page list is a sideways-scrolling row with no hint that more pages exist; Usage's "Left / Resets on" values sit in a half-width column. | On phones `/settings` is a list of pages (like a phone's own settings), each page has a back arrow; fix the key/value rows (M9). |
+| W10 | First visit | The cookie notice covers **~22 %** of the landing page and of the first app screen. | A one-line bar on phones (M1). |
+| W11 | Home | The onboarding checklist fills the screen below the composer. | Collapsed to one line on phones ("2 of 4 done ⌄") (M6). |
+| W12 | `<head>` | Only `width=device-width, initial-scale=1`: no `theme-color`, no `viewport-fit=cover`, no `interactive-widget`, no Apple web-app tags. | M1. |
+| W13 | Comments & Asks panel, thread column | Work: full screen with a close / back arrow, and the browser's Back closes a thread column (the column is in the URL). Keep; check dialogs and the drawer too (M8). | — |
+
 ---
 
 ## 2. Performance fixes (mobile)
@@ -56,11 +79,29 @@ In order of expected effect. Measure before and after each with `npm run analyze
 
 ## 3. Mobile and PWA features
 
+
+### 3.0 The owner's asks (2026-12-18)
+
+**Rename from the top bar (W1).** Below `md` (where the drawer replaces the sidebar), tapping the workspace title or ⋯ → **Rename** opens the existing rename dialog (the one the sidebar uses) instead of the inline input: the whole title visible in a full-width, 16 px field, already selected, with Save and Cancel, Enter saves. Desktop keeps the inline edit. The same dialog for projects (project page title) if it edits inline too. No new text: the dialog's strings exist.
+
+**Installed app opens on the workspaces (skip the landing page).** The server can't tell an installed app from a browser tab by itself, and a cookie won't do it (on Android the installed app shares Chrome's cookies, so the browser would skip the landing page too). So:
+
+1. **Manifest:** `start_url: "/workspaces?source=pwa"`, `scope: "/"` and **`id: "/"`**. The `id` must be set explicitly: today's installs got their identity from `start_url: "/"`, and changing `start_url` without `id` would make browsers treat the new manifest as a different app.
+2. Opening the installed app then asks for `/workspaces`: **signed in → the workspaces**; signed out → `proxy.ts` already redirects to **sign-in** (not the landing page: someone who installed Klecx wants to sign in, not be sold it). `?source=pwa` is only a marker for analytics later; nothing depends on it.
+3. **Safety net in the browser:** on `/`, when `matchMedia("(display-mode: standalone)").matches` (or iOS's `navigator.standalone`) and the signed-in hint cookie is set (`useSignedInHint()`, pre-10.6 fix PR 2), `router.replace("/workspaces")`. This covers iPhones on iOS < 16.4, which open the URL the person was on when they added Klecx to the home screen instead of `start_url`, and links inside the installed app that lead to `/` (the logo). In standalone mode, signing out goes to sign-in, not `/`.
+4. A small `useDisplayMode()` hook (`standalone` | `browser`, with a server snapshot = `browser`) for this and the next items.
+
+**Splash screen.**
+
+- **Android** draws one itself from the manifest: `background_color`, the 512 px icon and the name. Give it a **maskable** 512 px icon (today the logo is cropped into a circle) and a `background_color` that matches the app's first paint in both themes (the manifest has one colour: use the dark tile, as today, or the light background — check on a device which looks better before the shell paints).
+- **iPhone** shows a white screen unless `apple-touch-startup-image` links exist **for each device size and orientation** (about 12 sizes). Generate them like `app/apple-icon.tsx` (`ImageResponse`: the mark centred on the background colour; light and dark with `media="(prefers-color-scheme: …)"`) from one route, e.g. `/splash/[size]`, and list them through Next.js metadata (`appleWebApp: { capable, title, statusBarStyle, startupImage }`).
+- **While the app loads** (both): a logo screen rendered by the server in the app shell and shown **only in the installed app** (`@media (display-mode: standalone)` in CSS, so browser tabs never see it), removed when the shell has mounted and its first data has arrived, at most ~2 s, no animation under reduced motion. CSS and a class change only (the CSP allows no inline script without the nonce). The same mark as the icons (`lib/brand/mark.ts`), so the system splash and ours look like one screen.
+
 ### 3.1 Install and app feel
 
 - **Service worker** (with a maintained library such as Serwist, or hand-written; decide in the step): cache the app shell, fonts, icons and static files; serve `/offline` when there's no network; **update flow** ("A new version of Klecx is available — Reload").
   - **Privacy:** never cache API answers, workspace content, files or anything signed-in (`/api/*`, `/s/*`, documents, exports). Sign-out clears the caches. CSP: `worker-src 'self'` is already allowed (`lib/security/csp.ts`); check `connect-src` for the worker.
-- **Manifest:** `id`, `scope`, `start_url` = `/workspaces` (signed-in people land in the app; signed-out ones are redirected to sign in), **maskable icons** (Android crops icons into circles/squircles), **shortcuts** (New workspace, Settings), **screenshots** (Android shows a richer install sheet), `display_override`, `categories`.
+- **Manifest:** `id` (`/`, see §3.0), `scope`, `start_url` = `/workspaces?source=pwa` (signed-in people land in the app; signed-out ones are redirected to sign in; §3.0), **maskable icons** (Android crops icons into circles/squircles), **shortcuts** (New workspace, Settings), **screenshots** (Android shows a richer install sheet), `display_override`, `categories`.
 - **Own install prompt:** catch `beforeinstallprompt` (Android/desktop Chrome) and offer "Install Klecx" at a good moment (after the first answer, never on the first visit), remembered when dismissed; **iOS** has no prompt: a short "Add to Home Screen" hint (Share → Add to Home Screen) shown once on iPhone Safari. Text in `en`, `es`, `fr`.
 - **Viewport and colours:** `viewport-fit=cover` with safe-area insets on all edges (notch, home bar), `theme-color` for light and dark (`media="(prefers-color-scheme: …)"`), `interactive-widget=resizes-content` so the on-screen keyboard resizes the page instead of covering the composer, Apple status-bar style.
 - **No zoom on focus (iOS):** inputs at least 16 px font on phones (iOS zooms into smaller ones).
@@ -92,3 +133,30 @@ In order of expected effect. Measure before and after each with `npm run analyze
 - **Real-user numbers:** lab scores vary with the machine (see `docs/performance.md`); real visitors' numbers (Vercel Speed Insights or Sentry's web vitals, Privacy Policy updated if added) show what phones actually get.
 - **DevTools → Application → Manifest / Service workers:** installability, icons, offline behaviour.
 - The end-to-end `mobile` project gets journeys for the new phone behaviour (keyboard + composer, sheets, back button).
+
+---
+
+## 5. Steps (one PR each, in this order)
+
+Branches `fix/M<n>-<short-title>` from `dev`, tests and `en`/`es`/`fr` text in the same PR, each step checked on the phone viewport (and the `mobile` e2e project) before the PR. M1–M4 are small and answer the owner's asks first; M10 (performance, §2) can run alongside any of them.
+
+| Step | What | Covers |
+| --- | --- | --- |
+| **M1** Phone basics | `viewport` export (`viewport-fit=cover`, `interactive-widget=resizes-content`, `theme-color` light/dark), safe-area insets on all edges, inputs ≥ 16 px on phones, Apple web-app metadata, no shortcut hints on touch, compact cookie bar | W4, W8, W10, W12, §3.1 viewport |
+| **M2** Rename in a dialog on phones | Top-bar title and ⋯ → Rename open the existing rename dialog below `md`; projects too | W1, §3.0 |
+| **M3** Installed app start | Manifest `id`/`scope`/`start_url`, maskable icons, shortcuts (New workspace, Settings); `useDisplayMode()`; standalone `/` → `/workspaces`; sign-out → sign-in in the app; external links (OAuth, Creem checkout/portal) checked from the installed app | §3.0, §3.1 manifest/standalone |
+| **M4** Splash screen | iOS startup images, the in-app logo screen, Android maskable icon/background | §3.0 |
+| **M5** Service worker | App shell/static caching (no signed-in content), `/offline`, "new version — Reload", caches cleared on sign-out; install prompt (Android) and the iOS "Add to Home Screen" hint | §3.1 |
+| **M6** Top bar, composer, answer card | Language off the phone top bar, one-row composer, inline avatar, one-row actions, collapsible onboarding checklist | W2, W3, W5, W11 |
+| **M7** Touch selection | Docked Comment/Ask bar, Ask in a bottom sheet, quick fixes and hovercards by tap | W6, §3.2 |
+| **M8** Bottom sheets and Back | Dialogs as bottom sheets on phones (Share, username, upgrade, confirmations, model picker, attachments); Back closes sheets/drawer/columns before leaving the page | W7, W13, §3.2 |
+| **M9** Settings on phones | `/settings` as a list on phones, back arrows, Usage layout | W9 |
+| **M10** Performance | §2, measured with Lighthouse Mobile in CI (§4) | §2, §4 |
+| **M11** Read-aloud and keyboard | Player at the bottom on phones, Media Session controls, composer above the keyboard (`visualViewport`), `overscroll-behavior` | §3.2 |
+
+**Owner decisions before the step that needs them** (recommendation first):
+
+- M3: the installed app, signed out, opens **sign-in** (recommended) or the landing page.
+- M5: **Serwist** (maintained, fits Next.js; recommended) or a hand-written worker.
+- M6/M8: keep the **drawer** (recommended for now: fewer changes, the app has few top-level places) or add a bottom bar.
+- Later (§3.3): push notifications, share target, offline reading.
