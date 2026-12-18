@@ -9,6 +9,7 @@ import {
   MarketingFAQ,
   MarketingCTA,
 } from "@/components/marketing";
+import { InstalledAppStart } from "@/components/pwa/installed-app-start";
 
 export async function generateMetadata(): Promise<Metadata> {
   const tMeta = await getTranslations("Metadata.root");
@@ -24,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function MarketingLandingPage() {
   return (
     <div className="flex flex-col w-full">
+      <InstalledAppStart />
       <MarketingHero />
       <MarketingFeatureList />
       <MarketingPricingTable isTeaser />
