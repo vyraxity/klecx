@@ -1,12 +1,20 @@
 // Step 10.5 — Lighthouse against the test-mode build (`npm run e2e:build`).
 //
-//   npm run lighthouse
+//   npm run lighthouse                 desktop checks, then the phone report
+//   npm run lighthouse -- --desktop    desktop checks only
+//   npm run lighthouse -- --phone      phone report only
 //
-// Marketing pages must score ≥ 90 performance, ≥ 95 accessibility and ≥ 95
-// SEO; signed-in app pages ≥ 95 accessibility (median of 3 runs each). Starts
-// the build on E2E_PORT unless one already answers there, signs a test person
-// up through the test inbox for the app pages, and writes the HTML reports to
-// `.lighthouseci/reports/`. Exits non-zero when a page is below its target.
+// Desktop: marketing pages must score ≥ 90 performance, ≥ 95 accessibility
+// and ≥ 95 SEO; signed-in app pages ≥ 95 accessibility (median of 3 runs
+// each). Starts the build on E2E_PORT unless one already answers there, signs
+// a test person up through the test inbox for the app pages, and writes the
+// HTML reports to `.lighthouseci/reports/`. Exits non-zero when a page is
+// below its target.
+//
+// Phone (mobile upgrade Step M4): the same pages with Lighthouse's own mobile
+// settings, as a report only (`scripts/lib/lighthouse-phone.mjs`): a table in
+// the log, `.lighthouseci/reports/phone-summary.md` and the GitHub job
+// summary. It never changes the exit code (Step M14 adds its targets).
 //
 // Chrome: CHROME_PATH, else PW_CHROMIUM_PATH, else Playwright's Chromium.
 import { spawn, spawnSync } from "node:child_process";
@@ -14,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
 import { E2E_BASE_URL, E2E_DATABASE_URL, E2E_ENV, E2E_PORT } from "../e2e/env.mjs";
+import { passesFrom, phoneRows, phoneSummaryMarkdown, writePhoneSummary } from "./lib/lighthouse-phone.mjs";
 
 export const MARKETING_PATHS = ["/", "/pricing", "/features", "/help"];
 /** Sign-in is `noindex` on purpose, so it isn't held to the SEO target. */
@@ -229,7 +238,12 @@ export function signedOutPages(manifestPath) {
   }
 }
 
-function runGroup(name, paths, assertions, sessionCookie) {
+/**
+ * One group of pages. `phone`: Lighthouse's default (mobile) settings and no
+ * assertions (report only); otherwise the desktop preset and the group's
+ * assertions.
+ */
+function runGroup(name, paths, assertions, sessionCookie, { phone = false } = {}) {
   const dir = path.join(OUT, name);
   fs.rmSync(dir, { recursive: true, force: true });
   // No stale reports: the explanations below read them.
@@ -253,12 +267,13 @@ function runGroup(name, paths, assertions, sessionCookie) {
           ...(sessionCookie ? {} : { chromeFlags: flags.join(" ") }),
           // Keep the session cookie between runs (Lighthouse clears the site's storage by default).
           ...(sessionCookie ? { disableStorageReset: true } : {}),
-          // Desktop: the app's main audience; the phone layout is covered by the e2e journeys.
-          preset: "desktop",
+          // Desktop: the targets of Step 10.5. Phone: no preset = Lighthouse's
+          // mobile settings (simulated mid-range phone, 4× CPU, slow 4G).
+          ...(phone ? {} : { preset: "desktop" }),
         },
         outputDir: dir,
       },
-      assert: { assertions, outputDir: dir },
+      ...(phone ? {} : { assert: { assertions, outputDir: dir } }),
       upload: { target: "filesystem", outputDir: path.join(OUT, "reports", name) },
     },
   };
@@ -267,7 +282,8 @@ function runGroup(name, paths, assertions, sessionCookie) {
   fs.writeFileSync(file, JSON.stringify(config, null, 2));
   log(`${name}: ${paths.join(", ")}`);
   let status = lhci(["collect", `--config=${file}`]);
-  if (status === 0) lhci(["upload", `--config=${file}`]);
+  if (status === 0) status = lhci(["upload", `--config=${file}`]);
+  if (phone) return status;
   if (status === 0) status = lhci(["assert", `--config=${file}`]);
   if (status !== 0) {
     const categories = Object.keys(assertions).map((k) => k.replace(/^categories:/, ""));
@@ -280,7 +296,53 @@ function runGroup(name, paths, assertions, sessionCookie) {
   return status;
 }
 
+const GROUPS = [
+  { name: "marketing", paths: MARKETING_PATHS, assertions: MARKETING_ASSERTIONS },
+  { name: "sign-in", paths: SIGN_IN_PATHS, assertions: SIGN_IN_ASSERTIONS },
+  { name: "app", paths: APP_PATHS, assertions: APP_ASSERTIONS, signedIn: true },
+];
+
+/** Desktop checks: the number of groups below target. */
+async function desktopPass(cookie) {
+  let failed = 0;
+  for (const g of GROUPS) {
+    // Marketing and sign-in as a first visit (no cookies): what search engines and new visitors get.
+    failed += runGroup(g.name, g.paths, g.assertions, g.signedIn ? await cookie() : undefined) ? 1 : 0;
+  }
+  // A signed-in page that bounced to sign-in would be scored as the sign-in page.
+  const bounced = signedOutPages(path.join(OUT, "reports", "app", "manifest.json"));
+  if (bounced.length) {
+    log(`app: these pages ended on sign-in, so their scores are the sign-in page's: ${bounced.join(", ")}`);
+    failed += 1;
+  }
+  return failed;
+}
+
+/** Phone report: never fails the run; a group that couldn't be measured is named in the summary. */
+async function phonePass(cookie) {
+  const rows = [];
+  const missing = [];
+  for (const g of GROUPS) {
+    const name = `phone-${g.name}`;
+    let status = 1;
+    try {
+      status = runGroup(name, g.paths, g.assertions, g.signedIn ? await cookie() : undefined, { phone: true });
+    } catch (err) {
+      log(`${name}: ${err?.message ?? err}`);
+    }
+    const groupRows = status === 0 ? phoneRows(g.name, path.join(OUT, "reports", name, "manifest.json")) : [];
+    if (!groupRows.length) missing.push(g.name);
+    rows.push(...groupRows);
+  }
+  const markdown = phoneSummaryMarkdown(rows, { missing });
+  fs.mkdirSync(path.join(OUT, "reports"), { recursive: true });
+  writePhoneSummary(markdown, path.join(OUT, "reports", "phone-summary.md"));
+  log("phone (report only, fails nothing):");
+  console.log(markdown);
+}
+
 async function main() {
+  const passes = passesFrom(process.argv.slice(2));
   const problem = await databaseProblem();
   if (problem) {
     log(problem);
@@ -288,22 +350,16 @@ async function main() {
   }
   const server = await startServer();
   let failed = 0;
+  // One test person for every signed-in group, signed up on first use.
+  let session;
+  const cookie = async () => (session ??= await signedInCookie());
   try {
-    // A first visit (no cookies): what search engines and new visitors get.
-    failed += runGroup("marketing", MARKETING_PATHS, MARKETING_ASSERTIONS) ? 1 : 0;
-    failed += runGroup("sign-in", SIGN_IN_PATHS, SIGN_IN_ASSERTIONS) ? 1 : 0;
-    const cookie = await signedInCookie();
-    failed += runGroup("app", APP_PATHS, APP_ASSERTIONS, cookie) ? 1 : 0;
-    // A signed-in page that bounced to sign-in would be scored as the sign-in page.
-    const bounced = signedOutPages(path.join(OUT, "reports", "app", "manifest.json"));
-    if (bounced.length) {
-      log(`app: these pages ended on sign-in, so their scores are the sign-in page's: ${bounced.join(", ")}`);
-      failed += 1;
-    }
+    if (passes.desktop) failed = await desktopPass(cookie);
+    if (passes.phone) await phonePass(cookie);
   } finally {
     server?.kill();
   }
-  log(failed ? "below target: see the assertions above and .lighthouseci/reports/" : "all pages meet their targets");
+  if (passes.desktop) log(failed ? "below target: see the assertions above and .lighthouseci/reports/" : "all pages meet their targets");
   process.exit(failed ? 1 : 0);
 }
 

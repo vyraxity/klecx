@@ -7,6 +7,9 @@
 # (e2e/14-accessibility.e2e.ts); Lighthouse then checks the targets
 # (marketing ≥ 90 performance / ≥ 95 accessibility / ≥ 95 SEO, app ≥ 95
 # accessibility) on the same build.
+# Mobile upgrade Step M4: the lighthouse job then measures the same pages
+# with Lighthouse's mobile settings, as a report only (the job summary and
+# phone-summary.md in the lighthouse-reports artifact); it fails nothing yet.
 name: e2e
 
 on:
@@ -59,7 +62,7 @@ jobs:
 
   lighthouse:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45 # desktop checks, then the phone report (Step M4)
     services:
       postgres:
         image: postgres:16.15-alpine # pinned like ci.yml

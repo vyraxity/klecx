@@ -7,7 +7,7 @@ Four layers, from fastest to slowest. None of them calls Gemini, Resend, Cloudin
 | Unit / service (Jest) | business rules, authorization (two-user suite), webhooks, credits, prompts, UI components | `__tests__/` | every push and PR (`ci.yml`), `npm test` |
 | Coverage | at least **80 % of lines in `server/services`** (91.6 % on 2026-11-25) | `jest.config.ts` (`coverageThreshold`) | every push and PR (`npm run test:coverage`) |
 | End-to-end (Playwright) | 20 journeys through the real UI: Chromium, WebKit, and a phone viewport for the `@mobile` ones | `e2e/*.e2e.ts` | nightly on `dev`, every PR into `main`, by hand (`e2e.yml`) |
-| Lighthouse | marketing ≥ 90 performance / ≥ 95 accessibility / ≥ 95 SEO, sign-in ≥ 90 / ≥ 95, app ≥ 95 accessibility (Step 10.5, `docs/performance.md`) | `scripts/lighthouse.mjs` | with the journeys (`e2e.yml`, job `lighthouse`), `npm run lighthouse` |
+| Lighthouse | marketing ≥ 90 performance / ≥ 95 accessibility / ≥ 95 SEO, sign-in ≥ 90 / ≥ 95, app ≥ 95 accessibility (Step 10.5, `docs/performance.md`); then a phone report of the same pages, report only (Step M4, `MOBILE_UPGRADE.md` §4) | `scripts/lighthouse.mjs` | with the journeys (`e2e.yml`, job `lighthouse`), `npm run lighthouse` |
 | Load (k6) | 50 simultaneous answers, 20 sessions on one balance, ledger integrity, API p95 | `load/k6-load.js` | by hand (`load.yml`) |
 
 ## Test mode (`E2E_TEST_MODE=true`)
