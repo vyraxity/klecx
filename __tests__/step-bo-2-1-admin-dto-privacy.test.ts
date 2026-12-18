@@ -283,11 +283,18 @@ beforeAll(async () => {
     create: { ownerId: userId, limit: 2, graceEndsAt: new Date(Date.now() + 7 * 86_400_000) },
     update: {},
   });
+  // Step 6.2: a plan-limit hit row for the seeded user.
+  await db.usageLimitHit.upsert({
+    where: { userId_kind_day: { userId, kind: "SEARCH_CAP", day: todayUtc } },
+    create: { userId, kind: "SEARCH_CAP", day: todayUtc, count: 3, firstAt: new Date(), lastAt: new Date() },
+    update: {},
+  });
 });
 
 afterAll(async () => {
   mutableEnv.BACKOFFICE_PUBLIC_KEYS = undefined;
   mutableEnv.BACKOFFICE_AUDIENCE = undefined;
+  await db.usageLimitHit.deleteMany({ where: { userId } });
   await db.memberLimitGrace.deleteMany({ where: { ownerId: userId } });
   await db.billingEvent.deleteMany({ where: { id: billingEventId } });
   await db.costDailyUserBreakdown.deleteMany({ where: { userId } });

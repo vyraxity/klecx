@@ -105,6 +105,7 @@ The strings are the backoffice's catalog (guide A3), copied in `lib/admin/permis
 | `GET /api/v1/admin/alerts?limit` | `alerts.read` | `listAlerts()` |
 | `POST /api/v1/admin/alerts/run` | `alerts.manage` | `runAlertChecks()` |
 | `GET /api/v1/admin/metrics?from&to` | `metrics.read` | `getBusinessMetrics()` |
+| `GET /api/v1/admin/limit-hits?from&to&userId&kind&cursor&limit` | `metrics.read` | `listAdminLimitHits()` (Backoffice Step 6.2, `ADMIN_CONSOLE.md` §21: daily `usage_limit_hits` rows and top 20 accounts in `[from, to)`, ≤ 92 days, filtered by `userId` and/or `kind`; person name and unmasked email gated by `users.pii`) |
 | `POST /api/v1/admin/monitoring/test-error` | `alerts.manage` | throws on purpose (Sentry drill) |
 | `GET /api/v1/admin/costs/summary?from&to` | `costs.read` | `getAdminCostSummary()` (totals vs previous period, revenue/refunds/breakage, search free tier) |
 | `GET /api/v1/admin/costs/timeseries?from&to&groupBy` | `costs.read` | `getAdminCostTimeseries()` (`groupBy`: `none` \| `kind` \| `model` \| `plan`) |
