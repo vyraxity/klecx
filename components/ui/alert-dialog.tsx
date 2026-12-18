@@ -5,8 +5,25 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "@/lib/utils";
 import { OpenerCapture, useReturnFocus } from "@/lib/a11y/return-focus";
 import { buttonVariants } from "@/components/ui/button";
+import { useCloseOnBack, useOpenState } from "@/lib/layout/back-to-close";
+import { useKeyboardInset } from "@/lib/layout/keyboard-inset";
+import { PHONE_SHEET_CLASSES, PHONE_SHEET_FOOTER_CLASSES } from "@/lib/layout/phone-sheet";
 
-const AlertDialog = AlertDialogPrimitive.Root;
+/**
+ * Radix's AlertDialog root, plus: on phones and touch screens the browser's
+ * Back closes it (like Cancel / Escape) instead of leaving the page
+ * (MOBILE_UPGRADE.md M9).
+ */
+function AlertDialog({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
+  const [open, setOpen] = useOpenState(openProp, defaultOpen, onOpenChange);
+  useCloseOnBack(open, () => setOpen(false));
+  return <AlertDialogPrimitive.Root open={open} onOpenChange={setOpen} {...props} />;
+}
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
@@ -31,6 +48,7 @@ const AlertDialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
 >(({ className, children, onCloseAutoFocus, ...props }, ref) => {
   const returnFocus = useReturnFocus(onCloseAutoFocus);
+  useKeyboardInset();
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -38,7 +56,8 @@ const AlertDialogContent = React.forwardRef<
         ref={ref}
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 grid w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-surface p-6 text-fg shadow-lg duration-200",
+          "z-50 grid gap-4 border border-border bg-surface p-6 text-fg shadow-lg duration-200",
+          PHONE_SHEET_CLASSES,
           className
         )}
         {...props}
@@ -72,6 +91,7 @@ const AlertDialogFooter = ({
     data-slot="alert-dialog-footer"
     className={cn(
       "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+      PHONE_SHEET_FOOTER_CLASSES,
       className
     )}
     {...props}

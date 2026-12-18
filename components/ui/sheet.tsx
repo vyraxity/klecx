@@ -7,8 +7,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OpenerCapture, useReturnFocus } from "@/lib/a11y/return-focus";
+import { useCloseOnBack, useOpenState } from "@/lib/layout/back-to-close";
 
-const Sheet = SheetPrimitive.Root;
+/**
+ * Radix's Dialog root used as a side sheet (the phone drawer, Comments &
+ * Asks), plus: on phones and touch screens the browser's Back closes it
+ * instead of leaving the page (MOBILE_UPGRADE.md M9).
+ */
+function Sheet({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const [open, setOpen] = useOpenState(openProp, defaultOpen, onOpenChange);
+  useCloseOnBack(open, () => setOpen(false));
+  return <SheetPrimitive.Root open={open} onOpenChange={setOpen} {...props} />;
+}
 const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 const SheetPortal = SheetPrimitive.Portal;

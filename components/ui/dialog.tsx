@@ -6,8 +6,28 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OpenerCapture, useReturnFocus } from "@/lib/a11y/return-focus";
+import { useCloseOnBack, useOpenState } from "@/lib/layout/back-to-close";
+import { useKeyboardInset } from "@/lib/layout/keyboard-inset";
+import {
+  PHONE_SHEET_FOOTER_CLASSES,
+  phoneLayoutClasses,
+  type PhoneLayout,
+} from "@/lib/layout/phone-sheet";
 
-const Dialog = DialogPrimitive.Root;
+/**
+ * Radix's Dialog root, plus: on phones and touch screens the browser's Back
+ * closes it instead of leaving the page (MOBILE_UPGRADE.md M9).
+ */
+function Dialog({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const [open, setOpen] = useOpenState(openProp, defaultOpen, onOpenChange);
+  useCloseOnBack(open, () => setOpen(false));
+  return <DialogPrimitive.Root open={open} onOpenChange={setOpen} {...props} />;
+}
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -30,9 +50,14 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { closeLabel?: string }
->(({ className, children, closeLabel, onCloseAutoFocus, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    closeLabel?: string;
+    /** Below `md`: a bottom sheet (default) or near the top ("top", for search dialogs). */
+    phoneLayout?: PhoneLayout;
+  }
+>(({ className, children, closeLabel, phoneLayout = "sheet", onCloseAutoFocus, ...props }, ref) => {
   const returnFocus = useReturnFocus(onCloseAutoFocus);
+  useKeyboardInset();
   let label = closeLabel;
   try {
     const t = useTranslations("Common");
@@ -47,8 +72,10 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         data-slot="dialog-content"
+        data-phone-layout={phoneLayout}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 grid w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-surface p-6 text-fg shadow-lg duration-200",
+          "z-50 grid gap-4 border border-border bg-surface p-6 text-fg shadow-lg duration-200",
+          phoneLayoutClasses(phoneLayout),
           className
         )}
         {...props}
@@ -88,6 +115,7 @@ const DialogFooter = ({
     data-slot="dialog-footer"
     className={cn(
       "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+      PHONE_SHEET_FOOTER_CLASSES,
       className
     )}
     {...props}

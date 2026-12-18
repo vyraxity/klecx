@@ -299,6 +299,7 @@ function QuestionQueuePopoverInner({
       <PopoverContent
         align="start"
         side="top"
+        phoneSheet
         data-testid="composer-queue-popover"
         className="w-80 sm:w-96 max-h-[420px] p-0 flex flex-col shadow-lg border-border bg-surface text-fg"
       >

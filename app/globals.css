@@ -340,3 +340,43 @@
     pointer-events: none;
   }
 }
+
+/*
+ * Mobile step M9: popover bottom sheets. A `PopoverContent` with `phoneSheet`
+ * (the composer's attach menu and model picker) is a bottom sheet below `md`:
+ * Radix still opens, closes and dismisses it (a tap on the dimmed area is a
+ * tap outside), but its positioning wrapper is pinned over the whole screen
+ * and the menu sits at the bottom, above the keyboard and the home bar, with
+ * 44 px rows. `!important` because Radix writes the wrapper's position as an
+ * inline style; unlayered, so it wins over the menu's own width/padding
+ * utilities. Dialogs get their sheet layout from `lib/layout/phone-sheet.ts`.
+ */
+@media (max-width: 47.99rem) {
+  [data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
+    position: fixed !important;
+    inset: 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: var(--keyboard-inset, 0px);
+    background: var(--overlay);
+  }
+
+  [data-phone-sheet] {
+    width: 100%;
+    max-width: 32rem;
+    max-height: calc(100dvh - var(--keyboard-inset, 0px) - env(safe-area-inset-top, 0px) - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1rem 1rem 0 0;
+    /* Keeps the rows clear of the home bar without touching the menu's padding. */
+    border-bottom: env(safe-area-inset-bottom, 0px) solid var(--surface);
+  }
+
+  [data-phone-sheet] :is(button, a, [role="menuitem"], [role="option"]) {
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+}

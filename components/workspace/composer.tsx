@@ -1321,6 +1321,7 @@ export function Composer({
                 align="start"
                 sideOffset={6}
                 className="w-64 p-1.5"
+                phoneSheet
                 data-testid="composer-attach-menu"
               >
                 <button
@@ -1378,7 +1379,7 @@ export function Composer({
                 <ChevronDown className="h-3 w-3 text-muted" />
               </button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-56 p-1.5 space-y-1">
+            <PopoverContent align="start" phoneSheet className="w-56 p-1.5 space-y-1" data-testid="composer-model-menu">
               <div className="px-2 py-1 text-[11px] font-semibold text-muted uppercase tracking-wider">
                 {t("model")}
               </div>
