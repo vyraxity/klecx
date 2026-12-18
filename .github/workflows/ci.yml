@@ -39,6 +39,13 @@ jobs:
       - run: npm run check:i18n
       - run: npm run typecheck
       - run: npm run test:coverage -- --ci # Step 10.4: fails under 80 % of lines in server/services
+        env:
+          # Backoffice Step 7.1: record each admin write the tests saw audited.
+          ADMIN_AUDIT_RECORD_DIR: ${{ runner.temp }}/admin-audit
+      # Backoffice Step 7.1: fails when a test never called an admin write route successfully.
+      - run: npm run check:admin-audit -- --from "${{ runner.temp }}/admin-audit"
+      # Backoffice Step 7.1: Metrics over a seeded year (alone: it seeds ~110,000 rows).
+      - run: npm run test:load
       - run: npm run build
         env:
           UPSTASH_REDIS_REST_URL: https://ci-dummy-redis.upstash.io

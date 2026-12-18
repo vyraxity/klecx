@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/server/db/client";
 import { Errors } from "@/server/http/errors";
 import { log, errInfo } from "@/server/log";
-import { adminAuditData, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
+import { adminAuditData, markAdminWriteUnchanged, requireAdminPermission, type AdminCaller } from "@/server/admin/actor";
 import { getEntitlements } from "@/server/billing/entitlements";
 import { getRefundEligibilityForUser } from "@/server/billing/refunds";
 import { supportScreenshotLinks } from "@/server/services/support-screenshots";
@@ -247,6 +247,7 @@ export async function setAdminSupportTicketStatus(
   const ticket = await db.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, status: true, userId: true } });
   if (!ticket) throw Errors.notFound("Support ticket");
   if (ticket.status === input.status) {
+    markAdminWriteUnchanged(admin);
     return { id: ticket.id, status: ticket.status, previousStatus: ticket.status, changed: false };
   }
   // Only from the status just read, so two staff members changing it at once can't both "win" silently.

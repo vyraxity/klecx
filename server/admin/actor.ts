@@ -46,7 +46,17 @@ export type AdminActor = {
   };
   /** The Klecx account behind a dev-cookie admin (never set for a token). */
   userId?: string;
+  /**
+   * Backoffice Step 7.1: set by `markAdminWriteUnchanged()` when a write
+   * changed nothing (e.g. the same ticket status again), so it needs no audit row.
+   */
+  writeUnchanged?: boolean;
 };
+
+/** Backoffice Step 7.1: this admin write changed nothing, so it writes no audit row. */
+export function markAdminWriteUnchanged(admin: AdminActor): void {
+  admin.writeUnchanged = true;
+}
 
 /** What admin services accept: a verified admin, or (outside production) a Klecx `ADMIN` account. */
 export type AdminCaller = AdminActor | Actor;

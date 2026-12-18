@@ -49,9 +49,26 @@ Status: **Pass** (control in place and tested), **N/A** (doesn't apply to Klecx)
 | V13 API | Pass | JSON only, `Content-Type` checked by parsing; no CORS; Bearer tokens supported for future native apps (exempt from the origin check). |
 | V14 Configuration | Pass, G3 | Secrets only in the host's secret store, validated at boot (`server/env.ts`); no secret in `NEXT_PUBLIC_*` (tested); Docker images pinned; `/.well-known/security.txt` (RFC 9116) with `SECURITY_EMAIL`. |
 
+## Admin API (Backoffice Step 7.1)
+
+Checked on 2026-12-18 with the backoffice's own checklist (`docs/security.md` in `vyraxity/klecx-backoffice`, guide A2–A4 and A7), which lists the open items for both apps. Klecx's part:
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Token verification: EdDSA only, `kid` lookup, `iss`, `aud` = `BACKOFFICE_AUDIENCE`, ≤ 60 s lifetime with ±30 s skew and no future `iat`, `jti` single-use for 120 s (Upstash; fails closed when it can't be reached in production), `htm` / `htu` / `bh` bound to the request; any failure → 401 `admin_token_invalid`, only the failure kind logged | Pass | `server/http/admin-token.ts`; `step-bo-2-1-admin-api-auth` runs every refusal on every admin route |
+| Permission coverage: every route under `app/api/v1/admin` declares `admin:` with the permission `server/admin/routes.ts` lists; missing permission → 403 | Pass | `step-bo-2-1-admin-api-auth` (coverage + 403 per route) |
+| Privacy: every admin answer is an allow-listed DTO, checked statically and at runtime for forbidden keys | Pass | `step-bo-2-1-admin-dto-privacy` |
+| **Every admin write is audited.** After a successful write through a token, `route()` checks that an `audit_logs` row of that admin exists with the token's `rid` (or, for a retried write, its idempotency key); a write that changed nothing calls `markAdminWriteUnchanged()`. In tests a missing row fails the request; in other environments it is logged (`admin write not audited`) and sent to Sentry, never failing a change already made. | Pass | **new:** `server/admin/audit-check.ts`, `step-bo-7-1-admin-audit`; `npm run check:admin-audit` (also in CI and `verify`) fails when a write route was never called successfully by a test: 37 of 37 |
+| Rate limits: 300 calls a minute per admin (`admin:default`), account recovery 10 an hour per person | Pass | `server/http/rate-limit.ts` |
+| Cookie admin path (`User.role = ADMIN`): refused in production; removed everywhere by Backoffice Step 7.2 | Check | re-check after Step 7.2 merges |
+| Load: the metrics route over a seeded year (~110,000 AI calls) answers a 92-day range in ~0.5 s. **Changed:** the credits-burned part now sums the ledger in the database (`groupBy`) instead of loading one row per call. The rest still reads raw rows: move it to the daily rollups when traffic is about twice that. | Pass (watch) | `step-bo-7-1-metrics-load` (`npm run test:load`, its own CI step: it seeds ~110,000 rows the other suites would see) |
+| Accepted: `route()` adopts an `x-request-id` header for its logs (the backoffice sends its own so one id follows a call in both apps). On admin routes the audit rows use the **signed** `rid`, not that header, so a client can't change what the audit log says. | Pass (noted) | `server/admin/actor.ts` (`adminAuditData()`) |
+| Gitleaks over the whole history: only G4's 6 findings remain (made-up test values found again on other commits were added to `.gitleaksignore`) | Pass (G4) | `gitleaks git .` on 2026-12-18 |
+| Dependency audit | Pass | `npm run check:audit` on 2026-12-18 |
+
 ## How to repeat this review
 
 1. `npm test -- --ci __tests__/authz __tests__/step-10-1-security-hardening.test.ts __tests__/email/step-10-1-email-escaping.test.ts`
 2. Open the main pages with the browser console open and look for CSP violations (or read `csp_violation` lines in the logs).
-3. `gitleaks git .` and `npm run check:audit`.
+3. `gitleaks git .` and `npm run check:audit`; for the admin API, `npm run check:admin-audit`.
 4. Walk the two tables above; update the date and any row that changed.

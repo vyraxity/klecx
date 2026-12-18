@@ -19,3 +19,34 @@ f72ba7211a64e35a195ad5d0ba28108dacbba11c:__tests__/unit/env.test.ts:generic-api-
 # throwaway accounts the journeys create (e2e/helpers.ts).
 baaa0779ec5b4a542b06253c51fbd5734c2ba74e:e2e/env.mjs:generic-api-key:11
 baaa0779ec5b4a542b06253c51fbd5734c2ba74e:e2e/helpers.ts:generic-api-key:10
+# Backoffice Step 7.1 (2026-12-18): a full-history scan finds the same made-up values as
+# above on other commits of their branches (rebases and merges). Checked: no real secret.
+0bb80a417238a4803b43b622d34f25218b7883db:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:104
+0bb80a417238a4803b43b622d34f25218b7883db:__tests__/unit/env.test.ts:generic-api-key:15
+0bb80a417238a4803b43b622d34f25218b7883db:lib/templates/starter-library.ts:generic-api-key:189
+1bf15a1c4ca4a0e6cfd3c8017297bf9ee34130f1:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:104
+1bf15a1c4ca4a0e6cfd3c8017297bf9ee34130f1:__tests__/unit/env.test.ts:generic-api-key:15
+1bf15a1c4ca4a0e6cfd3c8017297bf9ee34130f1:lib/templates/starter-library.ts:generic-api-key:189
+4d811c368964ffc57404c39d19810345514f4dc2:__tests__/unit/env.test.ts:generic-api-key:15
+4d811c368964ffc57404c39d19810345514f4dc2:lib/templates/starter-library.ts:generic-api-key:189
+5accf2c946b12815ed99d0465195b668ee08c735:__tests__/unit/env.test.ts:generic-api-key:15
+5accf2c946b12815ed99d0465195b668ee08c735:lib/templates/starter-library.ts:generic-api-key:189
+7069d1113f9c017ebdac33fb33ab6100d1b66ced:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:104
+7069d1113f9c017ebdac33fb33ab6100d1b66ced:__tests__/unit/env.test.ts:generic-api-key:15
+7069d1113f9c017ebdac33fb33ab6100d1b66ced:lib/templates/starter-library.ts:generic-api-key:189
+753368572084fd2309361ee58e1048020aa3552d:__tests__/unit/env.test.ts:generic-api-key:15
+753368572084fd2309361ee58e1048020aa3552d:lib/templates/starter-library.ts:generic-api-key:189
+8b56e60a6d04855f04bfe9ee94e190326fc5030c:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:105
+8b56e60a6d04855f04bfe9ee94e190326fc5030c:__tests__/unit/env.test.ts:generic-api-key:15
+8b56e60a6d04855f04bfe9ee94e190326fc5030c:e2e/env.mjs:generic-api-key:33
+8b56e60a6d04855f04bfe9ee94e190326fc5030c:e2e/helpers.ts:generic-api-key:10
+8b56e60a6d04855f04bfe9ee94e190326fc5030c:lib/templates/starter-library.ts:generic-api-key:189
+da2afd811fd19716fcf02a40ec3a2c041356c092:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:104
+da2afd811fd19716fcf02a40ec3a2c041356c092:__tests__/unit/env.test.ts:generic-api-key:15
+da2afd811fd19716fcf02a40ec3a2c041356c092:lib/templates/starter-library.ts:generic-api-key:189
+da31d3505679e674ad8c4dd5c3e5cf92b1d5d0bd:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:104
+da31d3505679e674ad8c4dd5c3e5cf92b1d5d0bd:__tests__/unit/env.test.ts:generic-api-key:15
+da31d3505679e674ad8c4dd5c3e5cf92b1d5d0bd:lib/templates/starter-library.ts:generic-api-key:189
+dafbe126d549fd890c17ec029861572b1f81544a:__tests__/step-8-2-billing-provider.test.ts:generic-api-key:104
+dafbe126d549fd890c17ec029861572b1f81544a:__tests__/unit/env.test.ts:generic-api-key:15
+dafbe126d549fd890c17ec029861572b1f81544a:lib/templates/starter-library.ts:generic-api-key:189
