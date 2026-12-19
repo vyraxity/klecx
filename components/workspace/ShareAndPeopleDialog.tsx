@@ -987,10 +987,10 @@ export function ShareAndPeopleDialog({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-surface border-border">
-          <DialogHeader className="p-6 pb-4 border-b border-border">
+          <DialogHeader className="p-4 pb-3 sm:p-6 sm:pb-4 border-b border-border">
             <div className="flex items-center justify-between gap-3 pe-6">
               <div className="min-w-0">
-                <DialogTitle className="text-xl font-bold flex items-center gap-2 text-fg">
+                <DialogTitle className="text-lg sm:text-xl font-bold flex items-center gap-2 text-fg">
                   <Users className="h-5 w-5 text-accent shrink-0" />
                   <span className="truncate">{tShare("title", { title: resourceTitle })}</span>
                 </DialogTitle>
@@ -1008,7 +1008,8 @@ export function ShareAndPeopleDialog({
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  <span>{copiedLink ? tShare("copied") : tShare("copyLink")}</span>
+                  {/* M9: icon only on phones, so the title keeps the room. */}
+                  <span className="max-sm:sr-only">{copiedLink ? tShare("copied") : tShare("copyLink")}</span>
                 </Button>
               )}
             </div>
@@ -1021,8 +1022,9 @@ export function ShareAndPeopleDialog({
             }
             className="flex-1 flex flex-col min-h-0"
           >
-            <div className="px-6 border-b border-border bg-surface-2/40">
-              <TabsList className="bg-transparent p-0 gap-4 h-11 border-b-0">
+            {/* M9: on phones the tab row scrolls sideways instead of cutting labels. */}
+            <div className="px-3 sm:px-6 border-b border-border bg-surface-2/40 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
+              <TabsList className="bg-transparent p-0 gap-2 sm:gap-4 h-11 border-b-0 w-max min-w-full justify-start">
                 <TabsTrigger
                   value="members"
                   className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 text-sm font-medium gap-1.5"
@@ -1077,7 +1079,7 @@ export function ShareAndPeopleDialog({
             {/* TAB 1: PEOPLE & INLINE INVITE */}
             <TabsContent
               value="members"
-              className="flex-1 overflow-y-auto p-6 m-0 space-y-5"
+              className="flex-1 overflow-y-auto p-4 sm:p-6 m-0 space-y-5"
             >
               {pendingTransfer && (
                 <div className="rounded-xl border border-accent/40 bg-accent-soft p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -1200,7 +1202,7 @@ export function ShareAndPeopleDialog({
                         key={m.id}
                         className="p-3 sm:p-3.5 rounded-xl border border-border bg-surface hover:bg-surface-2/40 transition-colors space-y-2.5"
                       >
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <Avatar className="h-9 w-9 rounded-xl border border-border shrink-0">
                               {m.avatarUrl ? (
@@ -1244,14 +1246,14 @@ export function ShareAndPeopleDialog({
                                   </Badge>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2 text-xs text-muted truncate">
-                                {m.username && <span>@{m.username}</span>}
-                                <span>{m.email}</span>
+                              <div className="flex min-w-0 flex-col text-xs text-muted sm:flex-row sm:items-center sm:gap-2">
+                                {m.username && <span className="truncate">@{m.username}</span>}
+                                <span className="truncate">{m.email}</span>
                               </div>
                             </div>
                           </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 ps-12 sm:ps-0 sm:shrink-0">
                           {!isMemberOwner &&
                             (isOwner && customCap?.userId === m.userId ? (
                               <form
@@ -1587,7 +1589,7 @@ export function ShareAndPeopleDialog({
             {canManage && (
               <TabsContent
                 value="invite"
-                className="flex-1 overflow-y-auto p-6 m-0 space-y-6"
+                className="flex-1 overflow-y-auto p-4 sm:p-6 m-0 space-y-6"
               >
                 <div className="rounded-xl border border-border bg-surface-2/40 p-4">
                   {renderInviteForm()}
@@ -1654,7 +1656,7 @@ export function ShareAndPeopleDialog({
             {!isProject && canManage && (
               <TabsContent
                 value="public"
-                className="flex-1 overflow-y-auto p-6 m-0 space-y-6"
+                className="flex-1 overflow-y-auto p-4 sm:p-6 m-0 space-y-6"
               >
                 <form
                   onSubmit={handleCreateShareLink}
@@ -1907,7 +1909,7 @@ export function ShareAndPeopleDialog({
             {/* TAB 4: ACTIVITY */}
             <TabsContent
               value="activity"
-              className="flex-1 overflow-y-auto p-6 m-0 space-y-4"
+              className="flex-1 overflow-y-auto p-4 sm:p-6 m-0 space-y-4"
             >
               {loadingActivity ? (
                 <div className="py-12 text-center">
